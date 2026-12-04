@@ -1,7 +1,9 @@
 <?php
 
-
-function cli_autoload( $className ) {
+/**
+ * @param string $className Fully qualified name of the class to load.
+ */
+function cli_autoload( $className ): void {
 	$className = ltrim($className, '\\');
 	$fileName  = '';
 	$namespace = '';

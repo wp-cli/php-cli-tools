@@ -2,7 +2,7 @@
 
 use cli\Colors;
 use cli\Table;
-use cli\Table\Ascii;
+use cli\table\Ascii;
 use cli\Shell;
 use WP_CLI\Tests\TestCase;
 
@@ -11,12 +11,12 @@ use WP_CLI\Tests\TestCase;
  */
 class Test_Table extends TestCase {
 
-	public function test_column_value_too_long_ascii() {
+	public function test_column_value_too_long_ascii(): void {
 
 		$constraint_width = 80;
 
 		$table = new cli\Table;
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 		$table->setHeaders( array( 'Field', 'Value' ) );
@@ -40,7 +40,7 @@ class Test_Table extends TestCase {
 
 		$constraint_width = 81;
 
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 
@@ -50,9 +50,9 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_display_lines_keep_row_order_with_many_rows() {
+	public function test_display_lines_keep_row_order_with_many_rows(): void {
 		$table    = new cli\Table();
-		$renderer = new cli\Table\Ascii();
+		$renderer = new cli\table\Ascii();
 		$renderer->setConstraintWidth( 80 );
 		$table->setRenderer( $renderer );
 		$table->setHeaders( array( 'ID', 'Value' ) );
@@ -76,12 +76,12 @@ class Test_Table extends TestCase {
 		$this->assertSame( $out[0], $out[ count( $out ) - 1 ] );
 	}
 
-	public function test_column_value_too_long_with_multibytes() {
+	public function test_column_value_too_long_with_multibytes(): void {
 
 		$constraint_width = 80;
 
 		$table = new cli\Table;
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 		$table->setHeaders( array( 'Field', 'Value' ) );
@@ -95,7 +95,7 @@ class Test_Table extends TestCase {
 
 		$constraint_width = 81;
 
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 
@@ -105,10 +105,10 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_column_odd_single_width_with_double_width() {
+	public function test_column_odd_single_width_with_double_width(): void {
 
 		$dummy = new cli\Table;
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 
 		$strip_borders = function ( $a ) {
 			return array_map( function ( $v ) {
@@ -122,7 +122,7 @@ class Test_Table extends TestCase {
 		$out = $renderer->row( array( '1あいうえおか2きくｶけこ' ) );
 		$result = $strip_borders( explode( "\n", $out ) );
 
-		$this->assertSame( 3, count( $result ) );
+		$this->assertCount( 3, $result );
 		$this->assertSame( '1あいうえ ', $result[0] ); // 1 single-width, 4 double-width, space = 10.
 		$this->assertSame( 'おか2きくｶ', $result[1] ); // 2 double-width, 1 single-width, 2 double-width, 1 half-width = 10.
 		$this->assertSame( 'けこ      ', $result[2] ); // 2 double-width, 8 spaces = 10.
@@ -134,7 +134,7 @@ class Test_Table extends TestCase {
 		$out = $renderer->row( array( '1あいうえおか2きくｶけこ' ) );
 		$result = $strip_borders( explode( "\n", $out ) );
 
-		$this->assertSame( 13, count( $result ) );
+		$this->assertCount( 13, $result );
 		// Uneven rows.
 		$this->assertSame( '1', $result[0] );
 		$this->assertSame( 'あ', $result[1] );
@@ -146,20 +146,20 @@ class Test_Table extends TestCase {
 		$out = $renderer->row( array( '1あいうえおか2きくｶけこ' ) );
 		$result = $strip_borders( explode( "\n", $out ) );
 
-		$this->assertSame( 1, count( $result ) );
+		$this->assertCount( 1, $result );
 	}
 
-	public function test_column_fullwidth_and_combining() {
+	public function test_column_fullwidth_and_combining(): void {
 
 		$constraint_width = 80;
 
 		$table = new cli\Table;
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 		$table->setHeaders( array( 'Field', 'Value' ) );
-		$table->addRow( array( 'ID', 2151 ) );
-		$table->addRow( array( 'post_author', 1 ) );
+		$table->addRow( array( 'ID', '2151' ) );
+		$table->addRow( array( 'post_author', '1' ) );
 		$table->addRow( array( 'post_title', 'only-english-lorem-ipsum-dolor-sit-amet-consectetur-adipisicing-elit-sed-do-eiusmod-tempor-incididunt-ut-labore' ) );
 		$table->addRow( array( 'post_content',
 			//'ให้รู้จัก ให้หาหนทางใหม่' .
@@ -183,7 +183,7 @@ class Test_Table extends TestCase {
 
 		$constraint_width = 81;
 
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 
@@ -194,7 +194,7 @@ class Test_Table extends TestCase {
 
 		$constraint_width = 200;
 
-		$renderer = new cli\Table\Ascii;
+		$renderer = new cli\table\Ascii;
 		$renderer->setConstraintWidth( $constraint_width );
 		$table->setRenderer( $renderer );
 
@@ -204,7 +204,7 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_ascii_pre_colorized_widths() {
+	public function test_ascii_pre_colorized_widths(): void {
 
 		Colors::enable( true );
 
@@ -232,7 +232,7 @@ class Test_Table extends TestCase {
 		$out = $table->getDisplayLines();
 
 		// "+ 4" accommodates 3 borders and header.
-		$this->assertSame( 4 + 4, count( $out ) );
+		$this->assertCount( 4 + 4, $out );
 
 		// Borders & header.
 		$this->assertSame( 42, strlen( $out[0] ) );
@@ -257,7 +257,7 @@ class Test_Table extends TestCase {
 		$out = $table->getDisplayLines();
 
 		// "+ 4" accommodates 3 borders and header.
-		$this->assertSame( 4 + 4, count( $out ) );
+		$this->assertCount( 4 + 4, $out );
 
 		// Borders & header.
 		$this->assertSame( 56, strlen( $out[0] ) );
@@ -272,9 +272,9 @@ class Test_Table extends TestCase {
 		$this->assertSame( 56, strlen( $out[6] ) );
 	}
 
-	public function test_preserve_trailing_tabs() {
+	public function test_preserve_trailing_tabs(): void {
 		$table    = new cli\Table();
-		$renderer = new cli\Table\Tabular();
+		$renderer = new cli\table\Tabular();
 		$table->setRenderer( $renderer );
 
 		$table->setHeaders( array( 'Field', 'Type', 'Null', 'Key', 'Default', 'Extra' ) );
@@ -294,18 +294,23 @@ class Test_Table extends TestCase {
 		$this->assertSame( $expected, $out, 'Trailing tabs should be preserved in table output.' );
 	}
 
-	public function test_null_values_are_handled() {
-		$table    = new cli\Table();
-		$renderer = new cli\Table\Tabular();
+	public function test_null_values_are_handled(): void {
+		$headers = array( 'Field', 'Type', 'Null', 'Key', 'Default', 'Extra' );
+		$rows    = array(
+			// Row with a null value in the middle
+			array( 'id', 'int', 'NO', 'PRI', null, 'auto_increment' ),
+			// Row with a null value at the end
+			array( 'name', 'varchar(255)', 'YES', '', 'NULL', null ),
+		);
+
+		// The renderer itself must cope with null values.
+		$renderer = new cli\table\Tabular();
+		$this->assertSame( "id\tint\tNO\tPRI\t\tauto_increment", $renderer->row( $rows[0] ) );
+		$this->assertSame( "name\tvarchar(255)\tYES\t\tNULL\t", $renderer->row( $rows[1] ) );
+
+		// And so must a table built from rows containing null values.
+		$table = new cli\Table( $headers, $rows );
 		$table->setRenderer( $renderer );
-
-		$table->setHeaders( array( 'Field', 'Type', 'Null', 'Key', 'Default', 'Extra' ) );
-
-		// Add row with a null value in the middle
-		$table->addRow( array( 'id', 'int', 'NO', 'PRI', null, 'auto_increment' ) );
-
-		// Add row with a null value at the end
-		$table->addRow( array( 'name', 'varchar(255)', 'YES', '', 'NULL', null ) );
 
 		$out = $table->getDisplayLines();
 
@@ -317,9 +322,9 @@ class Test_Table extends TestCase {
 		$this->assertSame( $expected, $out, 'Null values should be safely converted to empty strings in table output.' );
 	}
 
-	public function test_default_alignment() {
+	public function test_default_alignment(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setHeaders( array( 'Header1', 'Header2' ) );
 		$table->addRow( array( 'Row1Col1', 'Row1Col2' ) );
 
@@ -330,9 +335,9 @@ class Test_Table extends TestCase {
 		$this->assertStringContainsString( '| Row1Col1 | Row1Col2 |', $out[3] );
 	}
 
-	public function test_right_alignment() {
+	public function test_right_alignment(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setHeaders( array( 'Name', 'Size' ) );
 		$table->setAlignments( array( 'Name' => \cli\table\Column::ALIGN_RIGHT, 'Size' => \cli\table\Column::ALIGN_RIGHT ) );
 		$table->addRow( array( 'file.txt', '1024 B' ) );
@@ -345,9 +350,9 @@ class Test_Table extends TestCase {
 		$this->assertStringContainsString( '| file.txt | 1024 B |', $out[3] );
 	}
 
-	public function test_center_alignment() {
+	public function test_center_alignment(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setHeaders( array( 'A', 'B' ) );
 		$table->setAlignments( array( 'A' => \cli\table\Column::ALIGN_CENTER, 'B' => \cli\table\Column::ALIGN_CENTER ) );
 		$table->addRow( array( 'test', 'data' ) );
@@ -360,9 +365,9 @@ class Test_Table extends TestCase {
 		$this->assertStringContainsString( '| test | data |', $out[3] );
 	}
 
-	public function test_mixed_alignments() {
+	public function test_mixed_alignments(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setHeaders( array( 'Name', 'Count', 'Status' ) );
 		$table->setAlignments( array(
 			'Name'   => \cli\table\Column::ALIGN_LEFT,
@@ -379,24 +384,24 @@ class Test_Table extends TestCase {
 		$this->assertStringContainsString( '| Item |    42 |   OK   |', $out[3] );
 	}
 
-	public function test_invalid_alignment_value() {
+	public function test_invalid_alignment_value(): void {
 		$this->expectException( \InvalidArgumentException::class );
 		$table = new cli\Table();
 		$table->setHeaders( array( 'Header1' ) );
-		$table->setAlignments( array( 'Header1' => 'invalid-alignment' ) );
+		$table->setAlignments( array( 'Header1' => 99 ) );
 	}
 
-	public function test_invalid_alignment_column() {
+	public function test_invalid_alignment_column(): void {
 		$this->expectException( \InvalidArgumentException::class );
 		$table = new cli\Table();
 		$table->setHeaders( array( 'Header1' ) );
 		$table->setAlignments( array( 'NonExistent' => \cli\table\Column::ALIGN_LEFT ) );
 	}
 
-	public function test_alignment_before_headers() {
+	public function test_alignment_before_headers(): void {
 		// Test that alignments can be set before headers without throwing an error
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setAlignments( array( 'Name' => \cli\table\Column::ALIGN_RIGHT ) );
 		$table->setHeaders( array( 'Name' ) );
 		$table->addRow( array( 'LongName' ) );
@@ -408,7 +413,7 @@ class Test_Table extends TestCase {
 		$this->assertStringContainsString( '| LongName |', $out[3] );
 	}
 
-	public function test_resetRows() {
+	public function test_resetRows(): void {
 		$table = new cli\Table();
 		$table->setHeaders( array( 'Name', 'Age' ) );
 		$table->addRow( array( 'Alice', '30' ) );
@@ -425,14 +430,14 @@ class Test_Table extends TestCase {
 		$this->assertGreaterThan( 0, count( $out ) );
 	}
 
-	public function test_shortcut_constructor_tabular() {
+	public function test_shortcut_constructor_tabular(): void {
 		$headers = array(
 			array( 'Name' => 'Alice', 'Age' => '30' ),
 			array( 'Name' => 'Bob', 'Age' => '25' ),
 		);
 
 		$table = new cli\Table( $headers );
-		$table->setRenderer( new cli\Table\Tabular() );
+		$table->setRenderer( new cli\table\Tabular() );
 
 		$out = $table->getDisplayLines();
 
@@ -445,7 +450,7 @@ class Test_Table extends TestCase {
 		$this->assertSame( $expected, $out );
 	}
 
-	public function test_shortcut_constructor_normalization() {
+	public function test_shortcut_constructor_normalization(): void {
 		$headers = array(
 			array( 'Name' => 'Alice', 'Age' => '30' ),
 			array( 'Age' => '25', 'Name' => 'Bob' ), // Different order
@@ -453,7 +458,7 @@ class Test_Table extends TestCase {
 		);
 
 		$table = new cli\Table( $headers );
-		$table->setRenderer( new cli\Table\Tabular() );
+		$table->setRenderer( new cli\table\Tabular() );
 
 		$out = $table->getDisplayLines();
 
@@ -467,15 +472,16 @@ class Test_Table extends TestCase {
 		$this->assertSame( $expected, $out );
 	}
 
-	public function test_displayRow_ascii() {
+	public function test_displayRow_ascii(): void {
 		$mockFile = tempnam( sys_get_temp_dir(), 'temp' );
 		$resource = fopen( $mockFile, 'wb' );
+		$this->assertNotFalse( $resource );
 
 		try {
 			\cli\Streams::setStream( 'out', $resource );
 
 			$table    = new cli\Table();
-			$renderer = new cli\Table\Ascii();
+			$renderer = new cli\table\Ascii();
 			$table->setRenderer( $renderer );
 			$table->setHeaders( array( 'Name', 'Age' ) );
 
@@ -483,6 +489,7 @@ class Test_Table extends TestCase {
 			$table->displayRow( array( 'Alice', '30' ) );
 
 			$output = file_get_contents( $mockFile );
+			$this->assertIsString( $output );
 
 			// Should contain the row data
 			$this->assertStringContainsString( 'Alice', $output );
@@ -498,15 +505,16 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_displayRow_tabular() {
+	public function test_displayRow_tabular(): void {
 		$mockFile = tempnam( sys_get_temp_dir(), 'temp' );
 		$resource = fopen( $mockFile, 'wb' );
+		$this->assertNotFalse( $resource );
 
 		try {
 			\cli\Streams::setStream( 'out', $resource );
 
 			$table    = new cli\Table();
-			$renderer = new cli\Table\Tabular();
+			$renderer = new cli\table\Tabular();
 			$table->setRenderer( $renderer );
 			$table->setHeaders( array( 'Name', 'Age' ) );
 
@@ -514,6 +522,7 @@ class Test_Table extends TestCase {
 			$table->displayRow( array( 'Alice', '30' ) );
 
 			$output = file_get_contents( $mockFile );
+			$this->assertIsString( $output );
 
 			// Should contain the row data with tabs
 			$this->assertStringContainsString( 'Alice', $output );
@@ -525,9 +534,9 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_renderers_declare_whether_they_need_widths() {
-		$this->assertTrue( ( new cli\Table\Ascii() )->needsWidths() );
-		$this->assertFalse( ( new cli\Table\Tabular() )->needsWidths() );
+	public function test_renderers_declare_whether_they_need_widths(): void {
+		$this->assertTrue( ( new cli\table\Ascii() )->needsWidths() );
+		$this->assertFalse( ( new cli\table\Tabular() )->needsWidths() );
 	}
 
 	/**
@@ -535,16 +544,18 @@ class Test_Table extends TestCase {
 	 */
 	public static function data_renderers() {
 		return [
-			'ascii'   => [ new cli\Table\Ascii() ],
-			'tabular' => [ new cli\Table\Tabular() ],
+			'ascii'   => [ new cli\table\Ascii() ],
+			'tabular' => [ new cli\table\Tabular() ],
 		];
 	}
 
 	/**
 	 * @dataProvider data_renderers
+	 *
+	 * @param \cli\table\Renderer $renderer Renderer to use for the table.
 	 */
 	#[\PHPUnit\Framework\Attributes\DataProvider( 'data_renderers' )] // phpcs:ignore PHPCompatibility.Attributes.NewAttributes.PHPUnitAttributeFound
-	public function test_display_lines_from_rows_match_display_lines( $renderer ) {
+	public function test_display_lines_from_rows_match_display_lines( $renderer ): void {
 		$rows = [
 			[ 'first', "multi\nline" ],
 			[ 'second', '' ],
@@ -582,9 +593,9 @@ class Test_Table extends TestCase {
 		}
 	}
 
-	public function test_display_lines_from_rows_are_yielded_as_rows_are_read_with_tabular_renderer() {
+	public function test_display_lines_from_rows_are_yielded_as_rows_are_read_with_tabular_renderer(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Tabular() );
+		$table->setRenderer( new cli\table\Tabular() );
 		$table->setHeaders( [ 'Name' ] );
 
 		$log  = [];
@@ -602,9 +613,9 @@ class Test_Table extends TestCase {
 		$this->assertSame( [ 'line Name', 'read a', 'line a', 'read b', 'line b' ], $log );
 	}
 
-	public function test_display_lines_from_rows_are_aligned_with_ascii_renderer() {
+	public function test_display_lines_from_rows_are_aligned_with_ascii_renderer(): void {
 		$table = new cli\Table();
-		$table->setRenderer( new cli\Table\Ascii() );
+		$table->setRenderer( new cli\table\Ascii() );
 		$table->setHeaders( [ 'Name' ] );
 
 		$lines = iterator_to_array( $table->getDisplayLinesFromRows( new ArrayIterator( [ [ 'a' ], [ 'longer' ] ] ) ), false );
@@ -613,15 +624,16 @@ class Test_Table extends TestCase {
 		$this->assertSame( '| a      |', $lines[3] );
 	}
 
-	public function test_display_rows_writes_the_display_lines() {
+	public function test_display_rows_writes_the_display_lines(): void {
 		$mock_file = tempnam( sys_get_temp_dir(), 'temp' );
 		$resource  = fopen( $mock_file, 'wb' );
+		$this->assertNotFalse( $resource );
 
 		try {
 			\cli\Streams::setStream( 'out', $resource );
 
 			$table = new cli\Table();
-			$table->setRenderer( new cli\Table\Tabular() );
+			$table->setRenderer( new cli\table\Tabular() );
 			$table->setHeaders( [ 'Name', 'Age' ] );
 			$table->displayRows( new ArrayIterator( [ [ 'Alice', '30' ], [ 'Bob', '25' ] ] ) );
 

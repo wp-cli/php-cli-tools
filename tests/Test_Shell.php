@@ -11,7 +11,7 @@ class Test_Shell extends TestCase {
     /**
      * Test getting TERM columns.
      */
-    function testColumns() {
+    function testColumns(): void {
 		// Save.
 		$env_term = getenv( 'TERM' );
 		$env_columns = getenv( 'COLUMNS' );
