@@ -28,6 +28,7 @@ class Test_Table_Ascii extends TestCase {
 	public function set_up() {
 		$this->_mockFile = tempnam(sys_get_temp_dir(), 'temp');
 		$resource = fopen($this->_mockFile, 'wb');
+		$this->assertNotFalse($resource);
 		Streams::setStream('out', $resource);
 
 		$this->_instance = new Table();
@@ -46,7 +47,7 @@ class Test_Table_Ascii extends TestCase {
 	/**
 	 * Draw simple One column table
 	 */
-	public function testDrawOneColumnTable() {
+	public function testDrawOneColumnTable(): void {
 		$headers = array('Test Header');
 		$rows = array(
 			array('x'),
@@ -74,7 +75,7 @@ OUT;
 	 * where `x` character has green color.
 	 * At the same time it checks that `green` defined in `cli\Colors` really looks as `green`.
 	 */
-	public function testDrawOneColumnColoredTable() {
+	public function testDrawOneColumnColoredTable(): void {
 		Colors::enable( true );
 		$headers = array('Test Header');
 		$rows = array(
@@ -96,7 +97,7 @@ OUT;
 	/**
 	 * Check it works with colors disabled.
 	 */
-	public function testDrawOneColumnColorDisabledTable() {
+	public function testDrawOneColumnColorDisabledTable(): void {
 		Colors::disable( true );
 		$this->assertFalse( Colors::shouldColorize() );
 		$headers = array('Test Header');
@@ -117,7 +118,7 @@ OUT;
 	/**
 	 * Test that colorized text wraps correctly while maintaining color codes.
 	 */
-	public function testWrappedColorizedText() {
+	public function testWrappedColorizedText(): void {
 		Colors::enable( true );
 		$headers = array('Column 1', 'Column 2');
 		$green_code = "\x1b\x5b\x33\x32\x3b\x31\x6d"; // Green + bright
@@ -156,7 +157,7 @@ OUT;
 	/**
 	 * Test word-wrapping mode keeps words together.
 	 */
-	public function testWordWrappingMode() {
+	public function testWordWrappingMode(): void {
 		$headers = array('name', 'status');
 		$rows = array(
 			array('all-in-one-wp-migration-multisite-extension', 'inactive'),
@@ -187,7 +188,7 @@ OUT;
 	/**
 	 * Test truncate mode with ellipsis.
 	 */
-	public function testTruncateMode() {
+	public function testTruncateMode(): void {
 		$headers = array('name', 'status');
 		$rows = array(
 			array('all-in-one-wp-migration-multisite-extension', 'inactive'),
@@ -218,7 +219,7 @@ OUT;
 	/**
 	 * Test that wrapping mode setter validates input.
 	 */
-	public function testWrappingModeValidation() {
+	public function testWrappingModeValidation(): void {
 		$this->expectException(\InvalidArgumentException::class);
 		$this->expectExceptionMessage("Invalid wrapping mode 'invalid'");
 		
@@ -229,11 +230,11 @@ OUT;
 	/**
 	 * Checks that spacing and borders are handled correctly in table
 	 */
-	public function testSpacingInTable() {
+	public function testSpacingInTable(): void {
 		$headers = array('A', '    ', 'C', '');
 		$rows = array(
 			array('     ', 'B1', '', 'D1'),
-			array('A2', '', ' C2', null),
+			array('A2', '', ' C2', ''),
 		);
 		$output = <<<'OUT'
 +-------+------+-----+----+
@@ -250,7 +251,7 @@ OUT;
 	/**
 	 * Test correct table indentation and border positions for multibyte strings
 	 */
-	public function testTableWithMultibyteStrings() {
+	public function testTableWithMultibyteStrings(): void {
 		$headers = array('German', 'French', 'Russian', 'Chinese');
 		$rows = array(
 			array('Schätzen', 'Apprécier', 'Оценить', '欣賞'),
@@ -269,7 +270,7 @@ OUT;
 	/**
 	 * Test that % gets escaped correctly.
 	 */
-	public function testTableWithPercentCharacters() {
+	public function testTableWithPercentCharacters(): void {
 		$headers = array( 'Heading', 'Heading2', 'Heading3' );
 		$rows = array(
 			array( '% at start', 'at end %', 'in % middle' )
@@ -288,16 +289,16 @@ OUT;
 	/**
 	 * Test that a % is appropriately padded in the table
 	 */
-	public function testTablePaddingWithPercentCharacters() {
+	public function testTablePaddingWithPercentCharacters(): void {
 		$headers = array( 'ID', 'post_title', 'post_name' );
 		$rows = array(
 			array(
-				3,
+				'3',
 				'10%',
 				''
 			),
 			array(
-				1,
+				'1',
 				'Hello world!',
 				'hello-world'
 			),
@@ -318,11 +319,12 @@ OUT;
 	 * Draw wide multiplication Table.
 	 * Example with many columns, many rows
 	 */
-	public function testDrawMultiplicationTable() {
+	public function testDrawMultiplicationTable(): void {
 		$maxFactor = 16;
-		$headers = array_merge(array('x'), range(1, $maxFactor));
-		for ($i = 1, $rows = array(); $i <= $maxFactor; ++$i) {
-			$rows[] = array_merge(array($i), range($i, $i * $maxFactor, $i));
+		$headers = array_map('strval', array_merge(array('x'), range(1, $maxFactor)));
+		$rows = array();
+		for ($i = 1; $i <= $maxFactor; ++$i) {
+			$rows[] = array_map('strval', array_merge(array($i), range($i, $i * $maxFactor, $i)));
 		}
 
 		$output = <<<'OUT'
@@ -354,7 +356,7 @@ OUT;
 	/**
 	 * Draw a table with headers but no data
 	 */
-	public function testDrawWithHeadersNoData() {
+	public function testDrawWithHeadersNoData(): void {
 		$headers = array('header 1', 'header 2');
 		$rows = array();
 		$output = <<<'OUT'
@@ -370,10 +372,10 @@ OUT;
 	 * Verifies that Input and Output equals,
 	 * Sugar method for fast access from tests
 	 *
-	 * @param array $input First element is header array, second element is rows array
-	 * @param mixed $output Expected output
+	 * @param array{array<int, string>, array<int, array<int, string>>} $input First element is header array, second element is rows array
+	 * @param string $output Expected output
 	 */
-	private function assertInOutEquals(array $input, $output) {
+	private function assertInOutEquals(array $input, $output): void {
 		$this->_instance->setHeaders($input[0]);
 		$this->_instance->setRows($input[1]);
 		$this->_instance->display();
@@ -383,10 +385,11 @@ OUT;
 	/**
 	 * Checks that contents of input string and temporary file match
 	 *
-	 * @param mixed $expected Expected output
+	 * @param string $expected Expected output
 	 */
-	private function assertOutFileEqualsWith($expected) {
+	private function assertOutFileEqualsWith($expected): void {
 		$actual = file_get_contents($this->_mockFile);
+		$this->assertIsString($actual);
 		$actual = str_replace("\r\n", "\n", $actual);
 		$expected = str_replace("\r\n", "\n", $expected);
 		$this->assertEquals($expected, $actual);

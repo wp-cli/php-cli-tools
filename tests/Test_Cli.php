@@ -5,25 +5,25 @@ use WP_CLI\Tests\TestCase;
 
 class Test_Cli extends TestCase {
 
-	function set_up() {
-		// Reset enable state
-		\cli\Colors::enable( null );
+	function set_up(): void {
+		// Reset enable state (anything other than `true` resets it to auto-detection).
+		\cli\Colors::enable( false );
 
 		// Empty the cache
 		\cli\Colors::clearStringCache();
 	}
 
-	function test_string_length() {
+	function test_string_length(): void {
 		$this->assertEquals( \cli\Colors::length( 'x' ), 1 );
 		$this->assertEquals( \cli\Colors::length( '日' ), 1 );
 	}
 
-	function test_string_width() {
+	function test_string_width(): void {
 		$this->assertEquals( \cli\Colors::width( 'x' ), 1 );
 		$this->assertEquals( \cli\Colors::width( '日' ), 2 ); // Double-width char.
 	}
 
-	function test_encoded_string_length() {
+	function test_encoded_string_length(): void {
 
 		$this->assertEquals( \cli\Colors::length( 'hello' ), 5 );
 		$this->assertEquals( \cli\Colors::length( 'óra' ), 3 );
@@ -31,7 +31,7 @@ class Test_Cli extends TestCase {
 
 	}
 
-	function test_encoded_string_width() {
+	function test_encoded_string_width(): void {
 
 		$this->assertEquals( \cli\Colors::width( 'hello' ), 5 );
 		$this->assertEquals( \cli\Colors::width( 'óra' ), 3 );
@@ -39,7 +39,7 @@ class Test_Cli extends TestCase {
 
 	}
 
-	function test_encoded_string_pad() {
+	function test_encoded_string_pad(): void {
 
 		$this->assertEquals( 6, strlen( \cli\Colors::pad( 'hello', 6 ) ) );
 		$this->assertEquals( 7, strlen( \cli\Colors::pad( 'óra', 6 ) ) ); // special characters take one byte
@@ -56,7 +56,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( 3, strpos( \cli\Colors::pad( 'hello', 10, false, false, STR_PAD_BOTH ), 'e' ) );
 	}
 
-	function test_colorized_string_pad() {
+	function test_colorized_string_pad(): void {
 		// Colors enabled.
 		Colors::enable( true );
 
@@ -84,7 +84,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( 32, strlen( Colors::pad( $ora, 20, true /*pre_colorized*/ ) ) );
 	}
 
-	function test_encoded_substr() {
+	function test_encoded_substr(): void {
 
 		$this->assertEquals( \cli\safe_substr( \cli\Colors::pad( 'hello', 6), 0, 2 ), 'he' );
 		$this->assertEquals( \cli\safe_substr( \cli\Colors::pad( 'óra', 6), 0, 2 ), 'ór'  );
@@ -102,7 +102,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( '語  ', \cli\safe_substr( Colors::pad( '日本語', 8 ), -3, 3 ) );
 	}
 
-	function test_various_substr() {
+	function test_various_substr(): void {
 		// Save.
 		$test_safe_substr = getenv( 'PHP_CLI_TOOLS_TEST_SAFE_SUBSTR' );
 		if ( function_exists( 'mb_detect_order' ) ) {
@@ -218,12 +218,12 @@ class Test_Cli extends TestCase {
 
 		// Restore.
 		putenv( false == $test_safe_substr ? 'PHP_CLI_TOOLS_TEST_SAFE_SUBSTR' : "PHP_CLI_TOOLS_TEST_SAFE_SUBSTR=$test_safe_substr" );
-		if ( function_exists( 'mb_detect_order' ) ) {
+		if ( function_exists( 'mb_detect_order' ) && array() !== $mb_detect_order ) {
 			mb_detect_order( $mb_detect_order );
 		}
 	}
 
-	function test_is_width_encoded_substr() {
+	function test_is_width_encoded_substr(): void {
 
 		$this->assertSame( 'he',  \cli\safe_substr( Colors::pad( 'hello', 6 ), 0, 2, true /*is_width*/ ) );
 		$this->assertSame( 'ór', \cli\safe_substr( Colors::pad( 'óra', 6 ), 0, 2, true /*is_width*/ ) );
@@ -271,12 +271,12 @@ class Test_Cli extends TestCase {
 		$this->assertSame( '本語9', \cli\safe_substr( '1日4本語90', -4, 5, true /*is_width*/ ) );
 	}
 
-	function test_colorized_string_length() {
+	function test_colorized_string_length(): void {
 		$this->assertEquals( \cli\Colors::length( \cli\Colors::colorize( '%Gx%n', true ) ), 1 );
 		$this->assertEquals( \cli\Colors::length( \cli\Colors::colorize( '%G日%n', true ) ), 1 );
 	}
 
-	function test_colorized_string_width() {
+	function test_colorized_string_width(): void {
 		// Colors enabled.
 		Colors::enable( true );
 
@@ -304,20 +304,20 @@ class Test_Cli extends TestCase {
 		$this->assertSame( 2, Colors::width( $dw, true /*pre_colorized*/ ) );
 	}
 
-	function test_colorize_string_is_colored() {
+	function test_colorize_string_is_colored(): void {
 		$original = '%Gx';
 		$colorized = "\033[32;1mx";
 
 		$this->assertEquals( \cli\Colors::colorize( $original, true ), $colorized );
 	}
 
-	function test_colorize_when_colorize_is_forced() {
+	function test_colorize_when_colorize_is_forced(): void {
 		$original = '%gx%n';
 
 		$this->assertEquals( \cli\Colors::colorize( $original, false ), 'x' );
 	}
 
-	function test_binary_string_is_converted_back_to_original_string() {
+	function test_binary_string_is_converted_back_to_original_string(): void {
 		$string            = 'x';
 		$string_with_color = '%b' . $string;
 		$colorized_string  = "\033[34m$string";
@@ -329,7 +329,7 @@ class Test_Cli extends TestCase {
 		$this->assertEquals( \cli\Colors::decolorize( $colorized_string ), $string );
 	}
 
-	function test_string_cache() {
+	function test_string_cache(): void {
 		$string            = 'x';
 		$string_with_color = '%k' . $string;
 		$colorized_string  = "\033[30m$string";
@@ -353,7 +353,7 @@ class Test_Cli extends TestCase {
 		$this->assertEquals( $test_cache, $real_cache[ md5( $string_with_color ) ] );
 	}
 
-	function test_string_cache_colorize() {
+	function test_string_cache_colorize(): void {
 		$string            = 'x';
 		$string_with_color = '%k' . $string;
 		$colorized_string  = "\033[30m$string";
@@ -362,16 +362,20 @@ class Test_Cli extends TestCase {
 		Colors::enable( true );
 
 		// Ensure colorization works
-		$this->assertSame( $colorized_string, Colors::colorize( $string_with_color ) );
-		$this->assertSame( $colorized_string, Colors::colorize( $string_with_color ) );
+		$colorized = Colors::colorize( $string_with_color );
+		$this->assertSame( $colorized_string, $colorized );
+		$cached = Colors::colorize( $string_with_color );
+		$this->assertSame( $colorized_string, $cached );
 
 		// Colors disabled.
 		Colors::disable( true );
 		$this->assertFalse( Colors::shouldColorize() );
 
 		// Ensure it doesn't come from the cache.
-		$this->assertSame( $string, Colors::colorize( $string_with_color ) );
-		$this->assertSame( $string, Colors::colorize( $string_with_color ) );
+		$decolorized = Colors::colorize( $string_with_color );
+		$this->assertSame( $string, $decolorized );
+		$cached = Colors::colorize( $string_with_color );
+		$this->assertSame( $string, $cached );
 
 		// Check that escaped % isn't stripped on putting into cache.
 		$string = 'x%%n';
@@ -380,7 +384,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( 'x%n', Colors::colorize( $string_with_color ) );
 	}
 
-	function test_decolorize() {
+	function test_decolorize(): void {
 		// Colors enabled.
 		Colors::enable( true );
 
@@ -405,7 +409,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( $both_string, Colors::decolorize( $both_string, 3 /*noop*/ ) );
 	}
 
-	function test_strwidth() {
+	function test_strwidth(): void {
 		// Save.
 		$test_strwidth = getenv( 'PHP_CLI_TOOLS_TEST_STRWIDTH' );
 		if ( function_exists( 'mb_detect_order' ) ) {
@@ -483,7 +487,7 @@ class Test_Cli extends TestCase {
 			$this->assertSame( 15, mb_strwidth( $str, 'SJIS' ) );
 
 			putenv( 'PHP_CLI_TOOLS_TEST_STRWIDTH=8' ); // Test safe_strlen().
-			if ( function_exists( 'mb_strlen' ) && function_exists( 'mb_detect_order' ) ) {
+			if ( function_exists( 'mb_strlen' ) ) {
 				$this->assertSame( 8, \cli\strwidth( $str ) ); // mb_strlen() - doesn't allow for double-width.
 				$this->assertSame( 8, mb_strlen( $str, 'SJIS' ) );
 			} else {
@@ -494,12 +498,12 @@ class Test_Cli extends TestCase {
 
 		// Restore.
 		putenv( false == $test_strwidth ? 'PHP_CLI_TOOLS_TEST_STRWIDTH' : "PHP_CLI_TOOLS_TEST_STRWIDTH=$test_strwidth" );
-		if ( function_exists( 'mb_detect_order' ) ) {
+		if ( function_exists( 'mb_detect_order' ) && array() !== $mb_detect_order ) {
 			mb_detect_order( $mb_detect_order );
 		}
 	}
 
-	function test_safe_strlen() {
+	function test_safe_strlen(): void {
 		// Save.
 		$test_safe_strlen = getenv( 'PHP_CLI_TOOLS_TEST_SAFE_STRLEN' );
 		if ( function_exists( 'mb_detect_order' ) ) {
@@ -549,12 +553,12 @@ class Test_Cli extends TestCase {
 
 		// Restore.
 		putenv( false == $test_safe_strlen ? 'PHP_CLI_TOOLS_TEST_SAFE_STRLEN' : "PHP_CLI_TOOLS_TEST_SAFE_STRLEN=$test_safe_strlen" );
-		if ( function_exists( 'mb_detect_order' ) ) {
+		if ( function_exists( 'mb_detect_order' ) && array() !== $mb_detect_order ) {
 			mb_detect_order( $mb_detect_order );
 		}
 	}
 
-	function test_render_with_color_tokens_and_sprintf_args_colors_disabled() {
+	function test_render_with_color_tokens_and_sprintf_args_colors_disabled(): void {
 		Colors::disable( true );
 
 		// Color tokens in format string must not cause "sprintf(): Too few arguments".
@@ -562,7 +566,7 @@ class Test_Cli extends TestCase {
 		$this->assertSame( '[2024-01-01 12:00:00] Starting!', $result );
 	}
 
-	function test_render_with_color_tokens_and_sprintf_args_colors_enabled() {
+	function test_render_with_color_tokens_and_sprintf_args_colors_enabled(): void {
 		Colors::enable( true );
 
 		$result = \cli\render( '[%C%k%s%N] Starting!', '2024-01-01 12:00:00' );

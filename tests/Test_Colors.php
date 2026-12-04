@@ -7,10 +7,13 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class Test_Colors extends TestCase {
 
 	/**
-     * @dataProvider dataColors
+	 * @dataProvider dataColors
+	 *
+	 * @param string                    $str   Color token, e.g. `%k`.
+	 * @param array<string, string|int> $color Color definition for the token.
 	 */
 	#[DataProvider( 'dataColors' )] // phpcs:ignore PHPCompatibility.Attributes.NewAttributes.PHPUnitAttributeFound
-	public function testColors( $str, $color ) {
+	public function testColors( $str, $color ): void {
 		// Colors enabled.
 		Colors::enable( true );
 
@@ -23,6 +26,9 @@ class Test_Colors extends TestCase {
 		}
 	}
 
+	/**
+	 * @return array<array{string, array<string, string|int>}>
+	 */
 	public static function dataColors() {
 		$ret = array();
 		foreach ( Colors::getColors() as $str => $color ) {
