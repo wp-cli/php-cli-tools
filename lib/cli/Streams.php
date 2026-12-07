@@ -49,7 +49,7 @@ class Streams {
 	 */
 	public static function render( $msg, ...$args ) {
 		// No string replacement is needed
-		if ( empty( $args ) || ( is_string( $args[0] ) && '' === $args[0] ) ) {
+		if ( empty( $args ) ) {
 			return Colors::shouldColorize() ? Colors::colorize( $msg ) : $msg;
 		}
 
@@ -103,23 +103,23 @@ class Streams {
 	public static function out_padded( $msg, ...$args ) {
 		$rendered = self::_call( 'render', func_get_args() );
 		$msg      = is_scalar( $rendered ) ? (string) $rendered : '';
-		self::out( str_pad( $msg, \cli\Shell::columns() ) );
+		fwrite( static::$out, Colors::pad( $msg, \cli\Shell::columns(), true ) );
 	}
 
 	/**
 	 * Prints a message to `STDOUT` with a newline appended. See `\cli\out` for
 	 * more documentation.
 	 *
-	 * @param string $msg The message to print.
+	 * @param string $msg     The message to print.
+	 * @param mixed  ...$args Either scalar arguments or a single array argument.
 	 * @return void
 	 * @see cli\out()
 	 */
-	public static function line( $msg = '' ) {
-		// func_get_args is empty if no args are passed even with the default above.
-		$args    = array_merge( func_get_args(), array( '' ) );
-		$args[0] = ( is_scalar( $args[0] ) ? (string) $args[0] : '' ) . "\n";
+	public static function line( $msg = '', ...$args ) {
+		$call_args    = func_get_args();
+		$call_args[0] = ( isset( $call_args[0] ) && is_scalar( $call_args[0] ) ? (string) $call_args[0] : '' ) . "\n";
 
-		self::_call( 'out', $args );
+		self::_call( 'out', $call_args );
 	}
 
 	/**
@@ -132,10 +132,9 @@ class Streams {
 	 * @return void
 	 */
 	public static function err( $msg = '', ...$args ) {
-		// func_get_args is empty if no args are passed even with the default above.
-		$args     = array_merge( func_get_args(), array( '' ) );
-		$args[0]  = ( is_scalar( $args[0] ) ? (string) $args[0] : '' ) . "\n";
-		$rendered = self::_call( 'render', $args );
+		$call_args    = func_get_args();
+		$call_args[0] = ( isset( $call_args[0] ) && is_scalar( $call_args[0] ) ? (string) $call_args[0] : '' ) . "\n";
+		$rendered     = self::_call( 'render', $call_args );
 		fwrite( static::$err, is_scalar( $rendered ) ? (string) $rendered : '' );
 	}
 
@@ -156,7 +155,10 @@ class Streams {
 		}
 
 		if ( $format ) {
-			fscanf( static::$in, $format . "\n", $line );
+			$result = fscanf( static::$in, $format . "\n", $line );
+			if ( false === $result ) {
+				$line = false;
+			}
 		} else {
 			$line = fgets( static::$in );
 		}
@@ -230,7 +232,7 @@ class Streams {
 		while ( true ) {
 			$line = self::prompt( sprintf( '%s? [%s]', $question, $choices ), $default ?? false, '' );
 
-			if ( stripos( $choice, $line ) !== false ) {
+			if ( 1 === strlen( $line ) && stripos( $choice, $line ) !== false ) {
 				return strtolower( $line );
 			}
 			if ( ! empty( $default ) ) {
@@ -244,18 +246,19 @@ class Streams {
 	 * choose an option. The array must be a single dimension with either strings
 	 * or objects with a `__toString()` method.
 	 *
-	 * @param array<int|string, mixed>   $items    The list of items the user can choose from.
-	 * @param string|null  $default  The index of the default item.
-	 * @param string  $title    The message displayed to the user when prompted.
+	 * @param array<int|string, mixed> $items   The list of items the user can choose from.
+	 * @param int|string|null          $default The index of the default item.
+	 * @param string                   $title   The message displayed to the user when prompted.
 	 * @return string  The index of the chosen item.
 	 * @see cli\line()
 	 * @see cli\input()
 	 * @see cli\err()
 	 */
 	public static function menu( $items, $default = null, $title = 'Choose an item' ) {
-		$map = array_values( $items );
+		$map  = array_values( $items );
+		$keys = array_keys( $items );
 
-		if ( $default && strpos( $title, '[' ) === false && isset( $items[ $default ] ) ) {
+		if ( null !== $default && '' !== $default && strpos( $title, '[' ) === false && isset( $items[ $default ] ) ) {
 			$default_item = $items[ $default ];
 			$default_str  = '';
 			if ( is_scalar( $default_item ) ) {
@@ -281,17 +284,15 @@ class Streams {
 			fwrite( static::$out, sprintf( '%s: ', $title ) );
 			$line = self::input();
 
-			if ( is_numeric( $line ) ) {
-				--$line;
-				if ( isset( $map[ $line ] ) ) {
-					return (string) array_search( $map[ $line ], $items );
+			if ( preg_match( '/^-?\d+$/', $line ) ) {
+				$idx = (int) $line - 1;
+				if ( isset( $map[ $idx ] ) ) {
+					return (string) $keys[ $idx ];
 				}
 
-				if ( $line < 0 || $line >= count( $map ) ) {
-					self::err( 'Invalid menu selection: out of range' );
-				}
+				self::err( 'Invalid menu selection: out of range' );
 			} elseif ( isset( $default ) ) {
-				return $default;
+				return (string) $default;
 			}
 		}
 	}
@@ -319,10 +320,14 @@ class Streams {
 		if ( property_exists( __CLASS__, $whichStream ) ) {
 			static::${$whichStream} = $stream;
 		}
-		register_shutdown_function(
-			function () use ( $stream ) {
-				fclose( $stream );
-			}
-		);
+		if ( STDIN !== $stream && STDOUT !== $stream && STDERR !== $stream ) {
+			register_shutdown_function(
+				function () use ( $stream ) {
+					if ( is_resource( $stream ) ) {
+						fclose( $stream );
+					}
+				}
+			);
+		}
 	}
 }
