@@ -119,7 +119,7 @@ class Lexer extends Memoize implements \Iterator {
 	 * @return bool
 	 */
 	public function end() {
-		return ($this->_index + 1) == $this->_length;
+		return ($this->_index + 1) >= $this->_length;
 	}
 
 	/**

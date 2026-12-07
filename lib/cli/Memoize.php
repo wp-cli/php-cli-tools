@@ -23,7 +23,7 @@ abstract class Memoize {
 	 * @return mixed
 	 */
 	public function __get($name) {
-		if (isset($this->_memoCache[$name])) {
+		if (array_key_exists($name, $this->_memoCache)) {
 			return $this->_memoCache[$name];
 		}
 
