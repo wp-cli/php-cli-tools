@@ -75,6 +75,9 @@ abstract class Notify {
 		$this->_first = true;
 		$this->_start = null;
 		$this->_timer = null;
+		$this->_tick = null;
+		$this->_iteration = 0;
+		$this->_speed = 0;
 	}
 
 	/**
@@ -128,10 +131,11 @@ abstract class Notify {
 	 * Takes a time span given in seconds and formats it for display. The
 	 * returned string will be in MM:SS form.
 	 *
-	 * @param int  $time The time span in seconds to format.
+	 * @param int|float  $time The time span in seconds to format.
 	 * @return string  The formatted time span.
 	 */
 	public function formatTime($time) {
+		$time = (int)$time;
 		return sprintf('%02d:%02d', (int)floor($time / 60), $time % 60);
 	}
 
