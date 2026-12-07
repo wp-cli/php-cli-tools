@@ -573,4 +573,90 @@ class Test_Cli extends TestCase {
 		$this->assertStringContainsString( '2024-01-01 12:00:00', $result );
 		$this->assertStringContainsString( 'Starting!', $result );
 	}
+
+	function test_colorize_disabled_does_not_poison_cache(): void {
+		$string = '%Gx%n';
+
+		// First call with colorization disabled must not cache uncolorized value as 'colorized'.
+		$this->assertSame( 'x', Colors::colorize( $string, false ) );
+
+		// Subsequent call with colorization enabled must return the colorized string.
+		$this->assertSame( "\033[32;1mx\033[0m", Colors::colorize( $string, true ) );
+
+		// Also test toggling global Colors::disable() -> Colors::enable().
+		Colors::clearStringCache();
+		Colors::disable( true );
+		$this->assertSame( 'x', Colors::colorize( $string ) );
+		Colors::enable( true );
+		$this->assertSame( "\033[32;1mx\033[0m", Colors::colorize( $string ) );
+	}
+
+	function test_colorize_and_decolorize_preserve_percent_three_quarters(): void {
+		Colors::enable( true );
+
+		$this->assertSame( '50%¾', Colors::colorize( '50%¾', true ) );
+		$this->assertSame( '50%¾', Colors::decolorize( '50%¾' ) );
+		$this->assertSame( '50%¾', Colors::colorize( '50%¾', false ) );
+	}
+
+	function test_decolorize_strips_arbitrary_ansi_sgr_sequences(): void {
+		$combined = Colors::color( array( 'color' => 'green', 'background' => 'red', 'style' => 'underline' ) ) . 'hello' . Colors::color( 'reset' );
+		$this->assertSame( 'hello', Colors::decolorize( $combined ) );
+		$this->assertSame( 5, Colors::width( $combined, true ) );
+
+		// 256-color, truecolor, and shorthand reset ESC[m.
+		$extended = "\x1b[38;5;208morange\x1b[m \x1b[38;2;255;0;0mred\x1b[0m";
+		$this->assertSame( 'orange red', Colors::decolorize( $extended ) );
+		$this->assertSame( 10, Colors::width( $extended, true ) );
+	}
+
+	function test_wrap_pre_colorized_edge_cases(): void {
+		$green = "\x1b[32;1m";
+		$reset = "\x1b[0m";
+
+		// Shorthand reset \x1b[m must clear active color so subsequent wrapped lines are not colored.
+		$wrapped = Colors::wrapPreColorized( "{$green}ab\x1b[mcdefgh", 4 );
+		$this->assertSame(
+			array(
+				"{$green}ab\x1b[mcd",
+				'efgh',
+			),
+			$wrapped
+		);
+
+		// Multibyte double-width CJK characters with ANSI colors.
+		$wrapped_cjk = Colors::wrapPreColorized( "{$green}日本語テスト{$reset}", 4 );
+		$this->assertSame(
+			array(
+				"{$green}日本{$reset}",
+				"{$green}語テ{$reset}",
+				"{$green}スト{$reset}",
+			),
+			$wrapped_cjk
+		);
+
+		// Non-positive width returns original string without error.
+		$this->assertSame( array( "{$green}abc{$reset}" ), Colors::wrapPreColorized( "{$green}abc{$reset}", 0 ) );
+
+		// Large pre-colorized ASCII string wraps cleanly and accurately.
+		$large   = $green . str_repeat( 'a', 2000 ) . $reset;
+		$wrapped = Colors::wrapPreColorized( $large, 50 );
+		$this->assertCount( 40, $wrapped );
+		$this->assertSame( $green . str_repeat( 'a', 50 ) . $reset, $wrapped[0] );
+		$this->assertSame( $green . str_repeat( 'a', 50 ) . $reset, $wrapped[39] );
+	}
+
+	function test_is_width_substr_preserves_combining_marks_with_eaw(): void {
+		// "a" + combining acute accent (width 1) + double-width "日" (width 2) = width 3.
+		$str = "a\xCC\x81日";
+		$this->assertSame( "a\xCC\x81", \cli\safe_substr( $str, 0, 1, true /*is_width*/ ) );
+		$this->assertSame( "a\xCC\x81", \cli\safe_substr( $str, 0, 2, true /*is_width*/ ) );
+		$this->assertSame( "a\xCC\x81日", \cli\safe_substr( $str, 0, 3, true /*is_width*/ ) );
+
+		// NFD "が" ("か" + combining dakuten, width 2) + "日" (width 2) = width 4.
+		$nfd = "か\xE3\x82\x99日";
+		$this->assertSame( "か\xE3\x82\x99", \cli\safe_substr( $nfd, 0, 2, true /*is_width*/ ) );
+		$this->assertSame( "か\xE3\x82\x99", \cli\safe_substr( $nfd, 0, 3, true /*is_width*/ ) );
+		$this->assertSame( "か\xE3\x82\x99日", \cli\safe_substr( $nfd, 0, 4, true /*is_width*/ ) );
+	}
 }

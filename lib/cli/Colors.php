@@ -55,6 +55,12 @@ class Colors {
 	/** @var array<string, array<string, string>> */
 	static protected $_string_cache = array();
 
+	/** @var array<string, string>|null */
+	static protected $_colorize_map = null;
+
+	/** @var array<string, string>|null */
+	static protected $_decolorize_tokens_map = null;
+
 	/**
 	 * Enable colorized output.
 	 *
@@ -123,6 +129,38 @@ class Colors {
 	}
 
 	/**
+	 * Get cached token-to-ANSI translation map for `strtr()`.
+	 *
+	 * @return array<string, string>
+	 */
+	static protected function getColorizeMap() {
+		if ( null === self::$_colorize_map ) {
+			$map = array( '%%' => '%' );
+			foreach ( self::getColors() as $key => $value ) {
+				$map[ $key ] = self::color( $value );
+			}
+			self::$_colorize_map = $map;
+		}
+		return self::$_colorize_map;
+	}
+
+	/**
+	 * Get cached token-stripping translation map for `strtr()`.
+	 *
+	 * @return array<string, string>
+	 */
+	static protected function getDecolorizeTokensMap() {
+		if ( null === self::$_decolorize_tokens_map ) {
+			$map = array( '%%' => '%' );
+			foreach ( array_keys( self::getColors() ) as $key ) {
+				$map[ $key ] = '';
+			}
+			self::$_decolorize_tokens_map = $map;
+		}
+		return self::$_decolorize_tokens_map;
+	}
+
+	/**
 	 * Colorize a string using helpful string formatters. If the `Streams::$out` points to a TTY coloring will be enabled,
 	 * otherwise disabled. You can control this check with the `$colored` parameter.
 	 *
@@ -134,9 +172,7 @@ class Colors {
 		$passed = $string;
 
 		if (!self::shouldColorize($colored)) {
-			$return = self::decolorize( $passed, 2 /*keep_encodings*/ );
-			self::cacheString($passed, $return);
-			return $return;
+			return self::decolorize( $passed, 2 /*keep_encodings*/ );
 		}
 
 		$md5 = md5($passed);
@@ -144,13 +180,10 @@ class Colors {
 			return self::$_string_cache[$md5]['colorized'];
 		}
 
-		$string = str_replace('%%', '%¾', $string);
-
-		foreach (self::getColors() as $key => $value) {
-			$string = str_replace($key, self::color($value), $string);
+		if ( false !== strpos( $string, '%' ) ) {
+			$string = strtr( $string, self::getColorizeMap() );
 		}
 
-		$string = str_replace('%¾', '%', $string);
 		self::cacheString($passed, $string);
 
 		return $string;
@@ -166,17 +199,16 @@ class Colors {
 	static public function decolorize( $string, $keep = 0 ) {
 		$string = (string) $string;
 
-		if ( ! ( $keep & 1 ) ) {
+		if ( ! ( $keep & 1 ) && false !== strpos( $string, '%' ) ) {
 			// Get rid of color tokens if they exist
-			$string = str_replace('%%', '%¾', $string);
-			$string = str_replace(array_keys(self::getColors()), '', $string);
-			$string = str_replace('%¾', '%', $string);
+			$string = strtr( $string, self::getDecolorizeTokensMap() );
 		}
 
-		if ( ! ( $keep & 2 ) ) {
-			// Remove color encoding if it exists
-			foreach (self::getColors() as $key => $value) {
-				$string = str_replace(self::color($value), '', $string);
+		if ( ! ( $keep & 2 ) && false !== strpos( $string, "\x1b[" ) ) {
+			// Remove ANSI color/style escape sequences if they exist
+			$stripped = preg_replace( '/\x1b\[[0-9;]*m/', '', $string );
+			if ( null !== $stripped ) {
+				$string = $stripped;
 			}
 		}
 
@@ -329,73 +361,123 @@ class Colors {
 	 * @return array<int, string> Array of wrapped string segments.
 	 */
 	static public function wrapPreColorized( $string, $width, $encoding = false ) {
+		if ( $width <= 0 ) {
+			return array( $string );
+		}
+
 		$wrapped = array();
 		$current_line = '';
 		$current_width = 0;
 		$active_color = '';
-		
+
 		// Pattern to match ANSI escape sequences
 		$ansi_pattern = '/(\x1b\[[0-9;]*m)/';
-		
+
 		// Split the string into parts: ANSI codes and text
 		$parts = preg_split( $ansi_pattern, $string, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
-		
+
 		if ( false === $parts ) {
 			$parts = array( $string );
 		}
 
+		$is_utf8_compatible = ( ! $encoding || 'UTF-8' === $encoding || 'ASCII' === $encoding );
+
 		foreach ( $parts as $part ) {
 			// Check if this part is an ANSI code
-			if ( preg_match( $ansi_pattern, $part ) ) {
+			if ( 0 === strncmp( $part, "\x1b[", 2 ) && preg_match( '/^\x1b\[[0-9;]*m$/', $part ) ) {
 				// It's an ANSI code, add it to current line without counting width
 				$current_line .= $part;
-				
+
 				// Track the active color - check for reset codes consistently
-				if ( preg_match( '/\x1b\[0m/', $part ) ) {
-					// Reset code (ESC[0m)
+				if ( "\x1b[0m" === $part || "\x1b[m" === $part ) {
+					// Reset code (ESC[0m or ESC[m)
 					$active_color = '';
-				} elseif ( preg_match( '/\x1b\[([0-9;]+)m/', $part, $matches ) ) {
+				} else {
 					// Non-reset color/formatting code
 					$active_color = $part;
 				}
-			} else {
-				// It's text content, process it character by character
-				$text_length = \cli\safe_strlen( $part, $encoding );
-				$offset = 0;
-				
-				while ( $offset < $text_length ) {
-					$char = \cli\safe_substr( $part, $offset, 1, false, $encoding );
-					assert( is_string( $char ) );
-					$char_width = \cli\strwidth( $char, $encoding );
-					
-					// Check if adding this character would exceed the width
-					if ( $current_width + $char_width > $width && $current_width > 0 ) {
-						// Need to wrap - finish current line
-						if ( $active_color ) {
+			} elseif ( $is_utf8_compatible && 0 === preg_match( '/[^\x20-\x7e]/', $part ) ) {
+				// Fast path for printable ASCII text: slice directly in O(N).
+				$part_len = strlen( $part );
+				$offset   = 0;
+
+				while ( $offset < $part_len ) {
+					$remaining_width = $width - $current_width;
+					if ( $remaining_width <= 0 ) {
+						if ( '' !== $active_color ) {
 							$current_line .= self::getResetCode();
 						}
-						$wrapped[] = $current_line;
-						
-						// Start new line
-						$current_line = $active_color ? $active_color : '';
-						$current_width = 0;
+						$wrapped[]       = $current_line;
+						$current_line    = $active_color;
+						$current_width   = 0;
+						$remaining_width = $width;
 					}
-					
-					// Add the character
-					$current_line .= $char;
-					$current_width += $char_width;
-					$offset++;
+
+					$chunk          = substr( $part, $offset, $remaining_width );
+					$chunk_len      = strlen( $chunk );
+					$current_line  .= $chunk;
+					$current_width += $chunk_len;
+					$offset        += $chunk_len;
+				}
+			} else {
+				// Split UTF-8 text into grapheme clusters once to avoid O(N^2) safe_substr calls.
+				$chars = false;
+				if ( ( ! $encoding || 'UTF-8' === $encoding ) && \cli\can_use_pcre_x() ) {
+					$chars = preg_split( '/(\X)/u', $part, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+					if ( preg_last_error() ) {
+						$chars = false;
+					}
+				}
+
+				if ( false !== $chars ) {
+					foreach ( $chars as $char ) {
+						$char_width = ( 1 === strlen( $char ) && $char >= "\x20" && $char <= "\x7e" ) ? 1 : \cli\strwidth( $char, $encoding );
+
+						// Check if adding this character would exceed the width
+						if ( $current_width + $char_width > $width && $current_width > 0 ) {
+							if ( '' !== $active_color ) {
+								$current_line .= self::getResetCode();
+							}
+							$wrapped[]     = $current_line;
+							$current_line  = $active_color;
+							$current_width = 0;
+						}
+
+						$current_line  .= $char;
+						$current_width += $char_width;
+					}
+				} else {
+					// Fallback for legacy non-UTF-8 encodings.
+					$text_length = \cli\safe_strlen( $part, $encoding );
+					$offset      = 0;
+
+					while ( $offset < $text_length ) {
+						$char = \cli\safe_substr( $part, $offset, 1, false, $encoding );
+						assert( is_string( $char ) );
+						$char_width = \cli\strwidth( $char, $encoding );
+
+						if ( $current_width + $char_width > $width && $current_width > 0 ) {
+							if ( '' !== $active_color ) {
+								$current_line .= self::getResetCode();
+							}
+							$wrapped[]     = $current_line;
+							$current_line  = $active_color;
+							$current_width = 0;
+						}
+
+						$current_line  .= $char;
+						$current_width += $char_width;
+						$offset++;
+					}
 				}
 			}
 		}
-		
+
 		// Add the last line if there's any displayable content
-		$visible_content = preg_replace( $ansi_pattern, '', $current_line );
-		$visible_width = $visible_content !== null ? \cli\strwidth( $visible_content, $encoding ) : 0;
-		if ( $visible_width > 0 ) {
+		if ( $current_width > 0 ) {
 			$wrapped[] = $current_line;
 		}
-		
+
 		return $wrapped;
 	}
 }
