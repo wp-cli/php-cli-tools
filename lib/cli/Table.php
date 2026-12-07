@@ -196,8 +196,10 @@ class Table {
 		// Update widths if this row has wider content
 		$row = $this->checkRow( $row );
 
-		// Recalculate widths for the renderer
+		// Recalculate widths and ensure headers and alignments are set for the renderer
 		$this->_renderer->setWidths( $this->_width, false );
+		$this->_renderer->setHeaders( $this->_headers );
+		$this->_renderer->setAlignments( $this->_alignments );
 
 		$rendered_row = $this->_renderer->row( $row );
 		$row_lines    = explode( PHP_EOL, $rendered_row );
@@ -365,7 +367,9 @@ class Table {
 		usort(
 			$this->_rows,
 			function ( $a, $b ) use ( $column ) {
-				return strcmp( $a[ $column ], $b[ $column ] );
+				$val_a = isset( $a[ $column ] ) ? (string) $a[ $column ] : '';
+				$val_b = isset( $b[ $column ] ) ? (string) $b[ $column ] : '';
+				return strcmp( $val_a, $val_b );
 			}
 		);
 	}

@@ -33,10 +33,9 @@ class Tabular extends Renderer {
 	 */
 	public function row( array $row ) {
 		/** @var array<int, array<int, string>> $rows */
-		$rows        = [];
-		$output      = '';
-		$split_lines = [];
-		$col         = null;
+		$rows       = array();
+		$first_row  = array();
+		$extra_rows = array();
 
 		foreach ( $row as $col => $value ) {
 			$value       = ( isset( $value ) && ( is_scalar( $value ) || ( is_object( $value ) && method_exists( $value, '__toString' ) ) ) ) ? (string) $value : '';
@@ -46,23 +45,31 @@ class Tabular extends Renderer {
 				$split_lines = array( $value );
 			}
 			// Keep anything before the first line break on the original line
-			$row[ $col ] = array_shift( $split_lines );
-		}
+			$first_row[ $col ] = (string) array_shift( $split_lines );
 
-		$rows[] = $row;
-
-		if ( null !== $col ) {
-			foreach ( $split_lines as $i => $line ) {
-				if ( ! isset( $rows[ $i + 1 ] ) ) {
-					$rows[ $i + 1 ] = array_fill_keys( array_keys( $row ), '' );
-				}
-				$rows[ $i + 1 ][ $col ] = $line;
+			if ( ! empty( $split_lines ) ) {
+				$extra_rows[ $col ] = $split_lines;
 			}
 		}
 
-		foreach ( $rows as $r ) {
-			$output .= implode( "\t", $r ) . PHP_EOL;
+		$rows[] = $first_row;
+
+		if ( ! empty( $extra_rows ) ) {
+			$empty_row = array_fill_keys( array_keys( $first_row ), '' );
+			foreach ( $extra_rows as $col => $split_lines ) {
+				foreach ( $split_lines as $i => $line ) {
+					if ( ! isset( $rows[ $i + 1 ] ) ) {
+						$rows[ $i + 1 ] = $empty_row;
+					}
+					$rows[ $i + 1 ][ $col ] = $line;
+				}
+			}
 		}
-		return rtrim( $output, PHP_EOL );
+
+		$lines = array();
+		foreach ( $rows as $r ) {
+			$lines[] = implode( "\t", $r );
+		}
+		return implode( PHP_EOL, $lines );
 	}
 }

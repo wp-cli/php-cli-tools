@@ -645,4 +645,163 @@ class Test_Table extends TestCase {
 			}
 		}
 	}
+
+	public function test_tabular_multiline_values_in_all_columns(): void {
+		$renderer = new cli\table\Tabular();
+
+		// Multi-line value in the first column only.
+		$this->assertSame(
+			"line1\tsingle" . PHP_EOL . "line2\t",
+			$renderer->row( array( "line1\nline2", 'single' ) )
+		);
+
+		// Multi-line values in multiple columns with different line counts.
+		$this->assertSame(
+			"a1\tb1\tc1" . PHP_EOL . "a2\tb2\t" . PHP_EOL . "a3\t\t",
+			$renderer->row( array( "a1\na2\na3", "b1\r\nb2", 'c1' ) )
+		);
+
+		// Empty row.
+		$this->assertSame( '', $renderer->row( array() ) );
+	}
+
+	public function test_shortcut_constructor_ascii_with_multiline_values(): void {
+		$rows = array(
+			array( 'Name' => 'Alice', 'Bio' => "Line 1\nLine 2" ),
+			array( 'Name' => 'Bob', 'Bio' => 'Single' ),
+		);
+
+		$table = new cli\Table( $rows );
+		$table->setRenderer( new cli\table\Ascii() );
+
+		$out = $table->getDisplayLines();
+
+		$this->assertSame( '+-------+---------------+', $out[0] );
+		$this->assertSame( '| Name  | Bio           |', $out[1] );
+		$this->assertSame( '+-------+---------------+', $out[2] );
+		$this->assertSame( '| Alice | Line 1        |', $out[3] );
+		$this->assertSame( '|       | Line 2        |', $out[4] );
+		$this->assertSame( '| Bob   | Single        |', $out[5] );
+		$this->assertSame( '+-------+---------------+', $out[6] );
+	}
+
+	public function test_ascii_wrapping_preserves_trailing_zero(): void {
+		$renderer = new cli\table\Ascii();
+		$renderer->setWidths( array( 5 ) );
+
+		// Character-boundary wrapping.
+		$out   = $renderer->row( array( '123450' ) );
+		$lines = explode( PHP_EOL, $out );
+		$this->assertCount( 2, $lines );
+		$this->assertSame( '| 12345 |', $lines[0] );
+		$this->assertSame( '| 0     |', $lines[1] );
+
+		// Word-wrap mode splitting a long word ending in '0'.
+		$renderer->setWrappingMode( 'word-wrap' );
+		$out   = $renderer->row( array( '123450' ) );
+		$lines = explode( PHP_EOL, $out );
+		$this->assertCount( 2, $lines );
+		$this->assertSame( '| 12345 |', $lines[0] );
+		$this->assertSame( '| 0     |', $lines[1] );
+	}
+
+	public function test_ascii_wrapping_zero_width_chunk_terminates(): void {
+		Colors::enable( true );
+		try {
+			$renderer = new cli\table\Ascii();
+			$renderer->setWidths( array( 2 ) );
+
+			// Leading color token has 0 display width when Colors are enabled.
+			$out   = $renderer->row( array( '%ghello' ) );
+			$lines = explode( PHP_EOL, $out );
+			$this->assertNotEmpty( $lines );
+
+			// Leading standalone combining mark has 0 display width.
+			$renderer->setWidths( array( 1 ) );
+			$out   = $renderer->row( array( "\xCC\x81ab" ) );
+			$lines = explode( PHP_EOL, $out );
+			$this->assertCount( 3, $lines );
+		} finally {
+			Colors::enable( false );
+		}
+	}
+
+	public function test_ascii_word_wrap_pre_colorized_long_word(): void {
+		Colors::enable( true );
+		try {
+			$green = "\033[32;1m";
+			$reset = "\033[0m";
+
+			$renderer = new cli\table\Ascii();
+			$renderer->setPreColorized( true );
+			$renderer->setWrappingMode( 'word-wrap' );
+			$renderer->setWidths( array( 5 ) );
+
+			$out   = $renderer->row( array( Colors::colorize( '%Gabcdefghij%n', true ) ) );
+			$lines = explode( PHP_EOL, $out );
+			$this->assertSame(
+				array(
+					"| {$green}abcde{$reset} |",
+					"| {$green}fghij{$reset} |",
+				),
+				$lines
+			);
+		} finally {
+			Colors::enable( false );
+		}
+	}
+
+	public function test_ascii_set_characters_resets_border_cache(): void {
+		$renderer = new cli\table\Ascii( array( 4 ) );
+		$this->assertSame( '+------+', $renderer->border() );
+
+		$renderer->setCharacters(
+			array(
+				'corner' => '*',
+				'line'   => '=',
+			)
+		);
+		$this->assertSame( '*======*', $renderer->border() );
+	}
+
+	public function test_displayRow_respects_alignments(): void {
+		$mock_file = tempnam( sys_get_temp_dir(), 'temp' );
+		$resource  = fopen( $mock_file, 'wb' );
+		$this->assertNotFalse( $resource );
+
+		try {
+			\cli\Streams::setStream( 'out', $resource );
+
+			$table = new cli\Table();
+			$table->setRenderer( new cli\table\Ascii() );
+			$table->setHeaders( array( 'Name', 'Count' ) );
+			$table->setAlignments( array( 'Count' => \cli\table\Column::ALIGN_RIGHT ) );
+			$table->displayRow( array( 'Item', '7' ) );
+
+			$output = file_get_contents( $mock_file );
+			$this->assertIsString( $output );
+			$this->assertStringContainsString( '| Item |     7 |', $output );
+		} finally {
+			if ( $mock_file && file_exists( $mock_file ) ) {
+				unlink( $mock_file );
+			}
+		}
+	}
+
+	public function test_sort_handles_missing_column_keys(): void {
+		$table = new cli\Table();
+		$table->setRenderer( new cli\table\Tabular() );
+		$table->setHeaders( array( 'First', 'Second' ) );
+		$table->addRow( array( 'b', 'z' ) );
+		$table->addRow( array( 'a' ) );
+		$table->addRow( array( 'c', 'm' ) );
+
+		$table->sort( 1 );
+		$out = $table->getDisplayLines();
+
+		$this->assertSame( "First\tSecond", $out[0] );
+		$this->assertSame( 'a', $out[1] );
+		$this->assertSame( "c\tm", $out[2] );
+		$this->assertSame( "b\tz", $out[3] );
+	}
 }
