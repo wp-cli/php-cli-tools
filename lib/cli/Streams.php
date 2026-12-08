@@ -55,11 +55,36 @@ class Streams {
 
 		// If the first argument is not an array just pass to sprintf
 		if ( ! is_array( $args[0] ) ) {
+			// Protect sprintf positional placeholders (e.g. %1$s, %2$d) from color token matching (%0-%9)
+			$positional_placeholders = array();
+			if ( false !== strpos( $msg, '$' ) ) {
+				$sentinel = "\x00CLI_SPRINTF_POS_";
+				while ( false !== strpos( $msg, $sentinel ) ) {
+					$sentinel .= '_';
+				}
+				$msg = (string) preg_replace_callback(
+					'/(%%)|(%[1-9][0-9]*\$)/',
+					static function ( $matches ) use ( &$positional_placeholders, $sentinel ) {
+						if ( ! isset( $matches[2] ) ) {
+							return $matches[0];
+						}
+						$token                             = $sentinel . count( $positional_placeholders ) . "\x00";
+						$positional_placeholders[ $token ] = $matches[2];
+						return $token;
+					},
+					$msg
+				);
+			}
+
 			// Normalize color tokens before sprintf: colorize or strip them so no raw %tokens reach sprintf
 			if ( Colors::shouldColorize() ) {
 				$msg = Colors::colorize( $msg );
 			} else {
 				$msg = Colors::decolorize( $msg );
+			}
+
+			if ( ! empty( $positional_placeholders ) ) {
+				$msg = strtr( $msg, $positional_placeholders );
 			}
 
 			// Escape percent characters for sprintf
@@ -284,7 +309,7 @@ class Streams {
 			fwrite( static::$out, sprintf( '%s: ', $title ) );
 			$line = self::input();
 
-			if ( preg_match( '/^-?\d+$/', $line ) ) {
+			if ( preg_match( '/^[+-]?\d+$/', $line ) ) {
 				$idx = (int) $line - 1;
 				if ( isset( $map[ $idx ] ) ) {
 					return (string) $keys[ $idx ];

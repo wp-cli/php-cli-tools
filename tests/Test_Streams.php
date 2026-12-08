@@ -52,6 +52,19 @@ class Test_Streams extends TestCase {
 
 		$this->assertSame( 'Value: ""', Streams::render( 'Value: "%s"', '' ) );
 		$this->assertSame( '-bar', Streams::render( '%s-%s', '', 'bar' ) );
+		$this->assertSame( ' x', Streams::render( '%s x', '' ) );
+
+		// Positional sprintf placeholders must not be stripped/colorized as %0-%9 color tokens.
+		$this->assertSame( ' bar', Streams::render( '%1$s %2$s', '', 'bar' ) );
+		$this->assertSame( 'foo bar', Streams::render( '%1$s %2$s', 'foo', 'bar' ) );
+		$this->assertSame( ' bar', Streams::render( '%G%1$s%n %2$s', '', 'bar' ) );
+		$this->assertSame( 'j', Streams::render( '%10$s', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j' ) );
+
+		Colors::enable( true );
+		$this->assertSame( ' bar', Streams::render( '%1$s %2$s', '', 'bar' ) );
+		$this->assertSame( 'foo bar', Streams::render( '%1$s %2$s', 'foo', 'bar' ) );
+		$this->assertSame( "\033[32;1m\033[0m bar", Streams::render( '%G%1$s%n %2$s', '', 'bar' ) );
+		Colors::disable( true );
 
 		$out = $this->makeMemoryStream();
 		$err = $this->makeMemoryStream();
@@ -168,6 +181,14 @@ class Test_Streams extends TestCase {
 		$selected3 = Streams::menu( array( 'a' => 'Alpha', 'b' => 'Beta' ), null, 'Pick' );
 		$this->assertSame( 'b', $selected3 );
 		$this->assertStringContainsString( 'Invalid menu selection: out of range', $this->readStream( $err3 ) );
+
+		// Leading plus sign like '+2' must select the 2nd item rather than falling back to default.
+		$out4 = $this->makeMemoryStream();
+		Streams::setStream( 'out', $out4 );
+		$in4 = $this->makeMemoryStream( "+2\n" );
+		Streams::setStream( 'in', $in4 );
+		$selected4 = Streams::menu( array( 'a' => 'Alpha', 'b' => 'Beta' ), 'a', 'Pick' );
+		$this->assertSame( 'b', $selected4 );
 	}
 
 	public function test_set_stream_allows_restoring_standard_streams_and_closing_early(): void {
