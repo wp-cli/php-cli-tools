@@ -424,7 +424,7 @@ class Colors {
 				// Prefer ICU grapheme_extract() when available so boundaries match strwidth()/safe_substr().
 				$chars = false;
 				if ( ! $encoding || 'UTF-8' === $encoding ) {
-					if ( function_exists( 'grapheme_extract' ) && function_exists( 'grapheme_strlen' ) && false !== grapheme_strlen( $part ) ) {
+					if ( function_exists( 'grapheme_extract' ) && function_exists( 'grapheme_strlen' ) && is_int( grapheme_strlen( $part ) ) ) {
 						$chars       = array();
 						$byte_offset = 0;
 						$part_bytes  = strlen( $part );

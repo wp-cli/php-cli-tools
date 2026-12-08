@@ -655,6 +655,18 @@ class Test_Cli extends TestCase {
 			);
 		}
 
+		// Malformed UTF-8 must fall back to safe_strlen()/safe_substr() instead of dropping or duplicating bytes via ICU.
+		$malformed          = "\x80ab";
+		$expected_malformed = '';
+		$malformed_len      = \cli\safe_strlen( $malformed );
+		for ( $i = 0; $i < $malformed_len; $i++ ) {
+			$expected_malformed .= \cli\safe_substr( $malformed, $i, 1 );
+		}
+		$this->assertSame(
+			array( "{$green}{$expected_malformed}{$reset}" ),
+			Colors::wrapPreColorized( "{$green}{$malformed}{$reset}", 4 )
+		);
+
 		// Non-positive width returns original string without error.
 		$this->assertSame( array( "{$green}abc{$reset}" ), Colors::wrapPreColorized( "{$green}abc{$reset}", 0 ) );
 
