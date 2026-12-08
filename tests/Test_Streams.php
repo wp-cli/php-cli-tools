@@ -123,6 +123,11 @@ class Test_Streams extends TestCase {
 		$in2 = $this->makeMemoryStream( "yn\n" );
 		Streams::setStream( 'in', $in2 );
 		$this->assertSame( 'n', Streams::choose( 'Continue', 'yn', 'n' ) );
+
+		// Single multibyte character choice must be accepted.
+		$in3 = $this->makeMemoryStream( "é\n" );
+		Streams::setStream( 'in', $in3 );
+		$this->assertSame( 'é', Streams::choose( 'Continue', 'éa', null ) );
 	}
 
 	public function test_menu_zero_default_duplicate_values_and_float_input(): void {

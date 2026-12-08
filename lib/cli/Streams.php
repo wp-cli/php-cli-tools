@@ -232,7 +232,7 @@ class Streams {
 		while ( true ) {
 			$line = self::prompt( sprintf( '%s? [%s]', $question, $choices ), $default ?? false, '' );
 
-			if ( 1 === strlen( $line ) && stripos( $choice, $line ) !== false ) {
+			if ( 1 === safe_strlen( $line ) && stripos( $choice, $line ) !== false ) {
 				return strtolower( $line );
 			}
 			if ( ! empty( $default ) ) {
