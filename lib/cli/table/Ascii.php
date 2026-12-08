@@ -88,7 +88,7 @@ class Ascii extends Renderer {
 		$col_padding_count   = $col_count * strlen( $this->_characters['padding'] ) * 2;
 		$max_width           = $this->_constraintWidth - $col_borders_count - $table_borders_count - $col_padding_count;
 
-		if ( $widths && $max_width && array_sum( $widths ) > $max_width ) {
+		if ( $widths && $max_width > 0 && array_sum( $widths ) > $max_width ) {
 
 			$avg           = (int) floor( $max_width / count( $widths ) );
 			$resize_widths = array();
@@ -114,6 +114,7 @@ class Ascii extends Renderer {
 						}
 					}
 				}
+				unset( $width );
 			}
 		}
 
@@ -156,6 +157,8 @@ class Ascii extends Renderer {
 	 */
 	public function setCharacters( array $characters ) {
 		$this->_characters = array_merge( $this->_characters, $characters );
+		// Reset border cache when characters change
+		$this->_border = null;
 	}
 
 	/**
@@ -188,7 +191,7 @@ class Ascii extends Renderer {
 		$extra_rows      = [];
 
 		if ( count( $row ) > 0 ) {
-			$extra_rows = array_fill( 0, count( $row ), array() );
+			$extra_rows = array_fill_keys( array_keys( $row ), array() );
 
 			foreach ( $row as $col => $value ) {
 				$value              = ( is_scalar( $value ) || ( is_object( $value ) && method_exists( $value, '__toString' ) ) ) ? (string) $value : '';
@@ -207,7 +210,7 @@ class Ascii extends Renderer {
 						$wrapped_lines = array_merge( $wrapped_lines, $line_wrapped );
 					}
 
-					$row[ $col ] = array_shift( $wrapped_lines );
+					$row[ $col ] = (string) array_shift( $wrapped_lines );
 					foreach ( $wrapped_lines as $wrapped_line ) {
 						$extra_rows[ $col ][] = $wrapped_line;
 						++$extra_row_count;
@@ -222,12 +225,6 @@ class Ascii extends Renderer {
 
 		$ret = join( $this->_characters['border'], $row );
 		if ( $extra_row_count ) {
-			foreach ( $extra_rows as $col => $col_values ) {
-				while ( count( $col_values ) < $extra_row_count ) {
-					$col_values[] = '';
-				}
-			}
-
 			do {
 				$row_values = array();
 				$has_more   = false;
@@ -237,6 +234,7 @@ class Ascii extends Renderer {
 						$has_more = true;
 					}
 				}
+				unset( $col_values );
 
 				$row_values = array_map( array( $this, 'padColumn' ), $row_values, array_keys( $row_values ) );
 				array_unshift( $row_values, '' ); // First border
@@ -334,12 +332,13 @@ class Ascii extends Renderer {
 			// For non-colorized content, use character-boundary wrapping
 			do {
 				$wrapped_value = (string) \cli\safe_substr( $line, 0, $width, true /*is_width*/, $encoding );
-				$val_width     = Colors::width( $wrapped_value, $is_precolorized, $encoding );
-				if ( $val_width ) {
-					$wrapped_lines[] = $wrapped_value;
-					$line            = (string) \cli\safe_substr( $line, \cli\safe_strlen( $wrapped_value, $encoding ), null /*length*/, false /*is_width*/, $encoding );
+				$chunk_len     = \cli\safe_strlen( $wrapped_value, $encoding );
+				if ( 0 === $chunk_len ) {
+					break;
 				}
-			} while ( $line );
+				$wrapped_lines[] = $wrapped_value;
+				$line            = (string) \cli\safe_substr( $line, $chunk_len, null /*length*/, false /*is_width*/, $encoding );
+			} while ( '' !== $line );
 		}
 
 		return $wrapped_lines;
@@ -377,12 +376,22 @@ class Ascii extends Renderer {
 					$current_line_width = 0;
 				}
 
-				// Split the long word at character boundaries
-				$remaining_word = $word;
-				while ( $remaining_word ) {
-					$chunk           = (string) \cli\safe_substr( $remaining_word, 0, $width, true /*is_width*/, $encoding );
-					$wrapped_lines[] = $chunk;
-					$remaining_word  = (string) \cli\safe_substr( $remaining_word, \cli\safe_strlen( $chunk, $encoding ), null /*length*/, false /*is_width*/, $encoding );
+				if ( $is_precolorized ) {
+					foreach ( Colors::wrapPreColorized( $word, $width, $encoding ) as $chunk ) {
+						$wrapped_lines[] = $chunk;
+					}
+				} else {
+					// Split the long word at character boundaries
+					$remaining_word = $word;
+					while ( '' !== $remaining_word ) {
+						$chunk     = (string) \cli\safe_substr( $remaining_word, 0, $width, true /*is_width*/, $encoding );
+						$chunk_len = \cli\safe_strlen( $chunk, $encoding );
+						if ( 0 === $chunk_len ) {
+							break;
+						}
+						$wrapped_lines[] = $chunk;
+						$remaining_word  = (string) \cli\safe_substr( $remaining_word, $chunk_len, null /*length*/, false /*is_width*/, $encoding );
+					}
 				}
 				continue;
 			}
