@@ -326,4 +326,100 @@ class Test_Arguments extends TestCase
 		// It should NOT have leading/trailing newlines or empty sections
 		$this->assertSame( trim( $output ), $output, 'Output should not have leading/trailing whitespace' );
 	}
+
+	public function testOptionWithZeroDefault(): void {
+		$settings = array(
+			'strict'  => true,
+			'flags'   => array(
+				'flag1' => array( 'aliases' => 'f' ),
+			),
+			'options' => array(
+				'zero-int' => array(
+					'description' => 'Integer zero default',
+					'default'     => 0,
+				),
+				'zero-str' => array(
+					'description' => 'String zero default',
+					'default'     => '0',
+				),
+			),
+		);
+
+		// Omitted options receive 0 and '0' defaults.
+		$args = new \cli\Arguments( $settings );
+		$args->parse();
+		$this->assertSame( 0, $args['zero-int'] );
+		$this->assertSame( '0', $args['zero-str'] );
+
+		// Passing options without values must fall back to 0 / '0' without triggering warnings.
+		$settings['input'] = array( '--zero-int', '-f', '--zero-str' );
+		$args              = new \cli\Arguments( $settings );
+		$args->parse();
+		$this->assertSame( 0, $args['zero-int'] );
+		$this->assertSame( '0', $args['zero-str'] );
+		$this->assertTrue( $args['flag1'] );
+	}
+
+	public function testHelpScreenIncludesStringAliasesZeroDefaultsAndContinuationAlignment(): void {
+		// Option name "--opt" has length 5, so $max = 5, $dlen = 80 - 4 - 5 = 71.
+		// A 72-character description ending with '0' puts '0' alone on the continuation line.
+		$long_desc = str_repeat( 'a', 71 ) . '0';
+		$args      = new \cli\Arguments(
+			array(
+				'flags'   => array(
+					'flag1' => array(
+						'aliases'     => 'f',
+						'description' => 'String alias flag',
+					),
+					'v'     => array(
+						'aliases'     => 'verbose',
+						'description' => 'Long string alias flag',
+					),
+				),
+				'options' => array(
+					'opt' => array(
+						'description' => $long_desc,
+						'default'     => 0,
+					),
+				),
+			)
+		);
+
+		$output = $args->getHelpScreen()->render();
+
+		// Single-character string alias uses '-' and multi-character string alias uses '--'.
+		$this->assertStringContainsString( '--flag1, -f', $output );
+		$this->assertStringContainsString( '--v, --verbose', $output );
+
+		// Zero default must be displayed.
+		$this->assertStringContainsString( '[default: 0]', $output );
+
+		// Continuation line must preserve '0' and be aligned to $max + 4 = 9 spaces.
+		$this->assertStringContainsString( "\n" . str_repeat( ' ', 9 ) . '0', $output );
+	}
+
+	public function testLexerEndOnEmptyInput(): void {
+		$lexer = new \cli\arguments\Lexer( array() );
+		$this->assertTrue( $lexer->end() );
+		$lexer->rewind();
+		$this->assertFalse( $lexer->valid() );
+		$this->assertTrue( $lexer->end() );
+	}
+
+	public function testMemoizeCachesNullResult(): void {
+		$memo = new class() extends \cli\Memoize {
+			/** @var int */
+			public $calls = 0;
+
+			/** @return null */
+			public function nullableProp() {
+				$this->calls++;
+				return null;
+			}
+		};
+
+		$this->assertNull( $memo->__get( 'nullableProp' ) );
+		$this->assertNull( $memo->__get( 'nullableProp' ) );
+		$this->assertSame( 1, $memo->calls );
+	}
 }

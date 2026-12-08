@@ -357,7 +357,6 @@ class Arguments implements \ArrayAccess {
 					$obj->key = $master;
 				}
 
-				$cache[$flag] =& $settings;
 				return $settings;
 			}
 		}
@@ -520,8 +519,8 @@ class Arguments implements \ArrayAccess {
 		}
 
 		foreach($this->_options as $option => $settings) {
-			// If the default is 0 we should still let it be set.
-			if (!empty($settings['default']) || $settings['default'] === 0) {
+			// If the default is 0 or '0' we should still let it be set.
+			if (!empty($settings['default']) || $settings['default'] === 0 || $settings['default'] === '0') {
 				$this[$option] = $settings['default'];
 			}
 		}
@@ -578,8 +577,10 @@ class Arguments implements \ArrayAccess {
 		// Peak ahead to make sure we get a value.
 		if ($this->_lexer->end() || !$this->_lexer->peek->isValue) {
 			$optionSettings = $this->getOption($option->key);
+			$has_default    = null !== $optionSettings
+				&& (!empty($optionSettings['default']) || $optionSettings['default'] === 0 || $optionSettings['default'] === '0');
 
-			if (empty($optionSettings['default']) && $optionSettings !== 0) {
+			if (!$has_default) {
 				// Oops! Got no value and no default , throw a warning and continue.
 				$this->_warn('no value given for ' . $option->raw);
 				$this[$option->key] = null;

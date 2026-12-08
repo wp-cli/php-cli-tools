@@ -135,7 +135,7 @@ class HelpScreen {
 
 			$formatted .= '  ' . array_shift( $description );
 
-			if ( ! empty( $settings['default'] ) ) {
+			if ( isset( $settings['default'] ) && ( ! empty( $settings['default'] ) || $settings['default'] === 0 || $settings['default'] === '0' ) ) {
 				$default_val = $settings['default'];
 				$default_str = ( is_scalar( $default_val ) || ( is_object( $default_val ) && method_exists( $default_val, '__toString' ) ) ) ? (string) $default_val : '';
 				if ( '' !== $default_str ) {
@@ -143,8 +143,8 @@ class HelpScreen {
 				}
 			}
 
-			$pad = str_repeat( ' ', $max + 3 );
-			while ( $desc = array_shift( $description ) ) {
+			$pad = str_repeat( ' ', $max + 4 );
+			foreach ( $description as $desc ) {
 				$formatted .= "\n{$pad}{$desc}";
 			}
 
@@ -166,9 +166,17 @@ class HelpScreen {
 			$names = array( '--' . $option );
 
 			$aliases = $settings['aliases'];
+			if ( is_string( $aliases ) && '' !== $aliases ) {
+				$aliases = array( $aliases );
+			}
 			if ( is_array( $aliases ) ) {
 				foreach ( $aliases as $alias ) {
-					array_push( $names, '-' . ( is_scalar( $alias ) ? (string) $alias : '' ) );
+					$alias_str = is_scalar( $alias ) ? (string) $alias : '';
+					if ( '' === $alias_str ) {
+						continue;
+					}
+					$prefix = strlen( $alias_str ) > 1 ? '--' : '-';
+					array_push( $names, $prefix . $alias_str );
 				}
 			}
 
