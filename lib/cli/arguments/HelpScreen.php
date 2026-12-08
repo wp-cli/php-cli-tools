@@ -171,7 +171,12 @@ class HelpScreen {
 			}
 			if ( is_array( $aliases ) ) {
 				foreach ( $aliases as $alias ) {
-					array_push( $names, '-' . ( is_scalar( $alias ) ? (string) $alias : '' ) );
+					$alias_str = is_scalar( $alias ) ? (string) $alias : '';
+					if ( '' === $alias_str ) {
+						continue;
+					}
+					$prefix = strlen( $alias_str ) > 1 ? '--' : '-';
+					array_push( $names, $prefix . $alias_str );
 				}
 			}
 

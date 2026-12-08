@@ -371,6 +371,10 @@ class Test_Arguments extends TestCase
 						'aliases'     => 'f',
 						'description' => 'String alias flag',
 					),
+					'v'     => array(
+						'aliases'     => 'verbose',
+						'description' => 'Long string alias flag',
+					),
 				),
 				'options' => array(
 					'opt' => array(
@@ -383,8 +387,9 @@ class Test_Arguments extends TestCase
 
 		$output = $args->getHelpScreen()->render();
 
-		// String alias '-f' must appear in Flags section.
+		// Single-character string alias uses '-' and multi-character string alias uses '--'.
 		$this->assertStringContainsString( '--flag1, -f', $output );
+		$this->assertStringContainsString( '--v, --verbose', $output );
 
 		// Zero default must be displayed.
 		$this->assertStringContainsString( '[default: 0]', $output );
