@@ -206,7 +206,7 @@ class Colors {
 
 		if ( ! ( $keep & 2 ) && false !== strpos( $string, "\x1b[" ) ) {
 			// Remove ANSI color/style escape sequences if they exist
-			$stripped = preg_replace( '/\x1b\[[0-9;]*m/', '', $string );
+			$stripped = preg_replace( '/\x1b\[[0-9;:]*m/', '', $string );
 			if ( null !== $stripped ) {
 				$string = $stripped;
 			}
@@ -371,7 +371,7 @@ class Colors {
 		$active_color = '';
 
 		// Pattern to match ANSI escape sequences
-		$ansi_pattern = '/(\x1b\[[0-9;]*m)/';
+		$ansi_pattern = '/(\x1b\[[0-9;:]*m)/';
 
 		// Split the string into parts: ANSI codes and text
 		$parts = preg_split( $ansi_pattern, $string, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
@@ -384,7 +384,7 @@ class Colors {
 
 		foreach ( $parts as $part ) {
 			// Check if this part is an ANSI code
-			if ( 0 === strncmp( $part, "\x1b[", 2 ) && preg_match( '/^\x1b\[[0-9;]*m$/', $part ) ) {
+			if ( 0 === strncmp( $part, "\x1b[", 2 ) && preg_match( '/^\x1b\[[0-9;:]*m$/', $part ) ) {
 				// It's an ANSI code, add it to current line without counting width
 				$current_line .= $part;
 
@@ -421,11 +421,28 @@ class Colors {
 				}
 			} else {
 				// Split UTF-8 text into grapheme clusters once to avoid O(N^2) safe_substr calls.
+				// Prefer ICU grapheme_extract() when available so boundaries match strwidth()/safe_substr().
 				$chars = false;
-				if ( ( ! $encoding || 'UTF-8' === $encoding ) && \cli\can_use_pcre_x() ) {
-					$chars = preg_split( '/(\X)/u', $part, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
-					if ( preg_last_error() ) {
-						$chars = false;
+				if ( ! $encoding || 'UTF-8' === $encoding ) {
+					if ( function_exists( 'grapheme_extract' ) && function_exists( 'grapheme_strlen' ) && false !== grapheme_strlen( $part ) ) {
+						$chars       = array();
+						$byte_offset = 0;
+						$part_bytes  = strlen( $part );
+						while ( $byte_offset < $part_bytes ) {
+							$next = $byte_offset;
+							$char = grapheme_extract( $part, 1, GRAPHEME_EXTR_COUNT, $byte_offset, $next );
+							if ( false === $char || '' === $char || $next <= $byte_offset ) {
+								$chars = false;
+								break;
+							}
+							$chars[]     = $char;
+							$byte_offset = $next;
+						}
+					} elseif ( \cli\can_use_pcre_x() ) {
+						$chars = preg_split( '/(\X)/u', $part, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+						if ( preg_last_error() ) {
+							$chars = false;
+						}
 					}
 				}
 

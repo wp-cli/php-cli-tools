@@ -604,10 +604,10 @@ class Test_Cli extends TestCase {
 		$this->assertSame( 'hello', Colors::decolorize( $combined ) );
 		$this->assertSame( 5, Colors::width( $combined, true ) );
 
-		// 256-color, truecolor, and shorthand reset ESC[m.
-		$extended = "\x1b[38;5;208morange\x1b[m \x1b[38;2;255;0;0mred\x1b[0m";
-		$this->assertSame( 'orange red', Colors::decolorize( $extended ) );
-		$this->assertSame( 10, Colors::width( $extended, true ) );
+		// 256-color, truecolor, colon-delimited SGR subparameters, and shorthand reset ESC[m.
+		$extended = "\x1b[38;5;208morange\x1b[m \x1b[38;2;255;0;0mred\x1b[0m \x1b[38:5:208mcolon\x1b[0m";
+		$this->assertSame( 'orange red colon', Colors::decolorize( $extended ) );
+		$this->assertSame( 16, Colors::width( $extended, true ) );
 	}
 
 	function test_wrap_pre_colorized_edge_cases(): void {
@@ -624,6 +624,16 @@ class Test_Cli extends TestCase {
 			$wrapped
 		);
 
+		// Colon-delimited SGR sequences must be preserved intact across line wraps.
+		$colon_color = "\x1b[38:5:208m";
+		$this->assertSame(
+			array(
+				"{$colon_color}abc{$reset}",
+				"{$colon_color}def{$reset}",
+			),
+			Colors::wrapPreColorized( "{$colon_color}abcdef{$reset}", 3 )
+		);
+
 		// Multibyte double-width CJK characters with ANSI colors.
 		$wrapped_cjk = Colors::wrapPreColorized( "{$green}日本語テスト{$reset}", 4 );
 		$this->assertSame(
@@ -634,6 +644,16 @@ class Test_Cli extends TestCase {
 			),
 			$wrapped_cjk
 		);
+
+		// ICU grapheme boundaries (e.g. Devanagari conjunct जस्ट) must stay consistent with strwidth().
+		if ( function_exists( 'grapheme_extract' ) && function_exists( 'grapheme_strlen' ) ) {
+			$conjunct       = 'जस्ट';
+			$conjunct_width = \cli\strwidth( $conjunct );
+			$this->assertSame(
+				array( "{$green}{$conjunct}{$reset}" ),
+				Colors::wrapPreColorized( "{$green}{$conjunct}{$reset}", $conjunct_width )
+			);
+		}
 
 		// Non-positive width returns original string without error.
 		$this->assertSame( array( "{$green}abc{$reset}" ), Colors::wrapPreColorized( "{$green}abc{$reset}", 0 ) );
