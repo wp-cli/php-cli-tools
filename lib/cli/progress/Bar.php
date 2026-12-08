@@ -13,6 +13,7 @@
 namespace cli\progress;
 
 use cli;
+use cli\Colors;
 use cli\Notify;
 use cli\Progress;
 use cli\Shell;
@@ -91,7 +92,7 @@ class Bar extends Progress {
 		if ( Shell::is_windows() ) {
 			$size -= 1;
 		}
-		$size -= strlen($msg . $timing);
+		$size -= Colors::width($msg . $timing, true);
 		if ( $size < 0 ) {
 			$size = 0;
 		}

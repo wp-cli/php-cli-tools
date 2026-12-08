@@ -60,7 +60,7 @@ abstract class Progress extends \cli\Notify {
 	public function reset($total = null) {
 		parent::reset();
 
-		if ($total) {
+		if (null !== $total) {
 			$this->setTotal($total);
 		}
 	}

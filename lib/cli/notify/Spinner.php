@@ -24,7 +24,17 @@ class Spinner extends Notify {
 	/** @var string */
 	protected $_format = '{:msg} {:char}  ({:elapsed}, {:speed}/s)';
 	/** @var int */
-	protected $_iteration = 0;
+	protected $_display_iteration = 0;
+
+	/**
+	 * Reset the notifier state so the same instance can be used in multiple loops.
+	 *
+	 * @return void
+	 */
+	public function reset() {
+		parent::reset();
+		$this->_display_iteration = 0;
+	}
 
 	/**
 	 * Prints the current spinner position to `STDOUT` with the time elapsed
@@ -39,7 +49,7 @@ class Spinner extends Notify {
 	 */
 	public function display($finish = false) {
 		$msg = $this->_message;
-		$idx = $this->_iteration++ % strlen($this->_chars);
+		$idx = $this->_display_iteration++ % strlen($this->_chars);
 		$char = $this->_chars[$idx];
 		$speed = number_format(round($this->speed()));
 		$elapsed = $this->formatTime($this->elapsed());

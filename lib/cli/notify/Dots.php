@@ -24,7 +24,7 @@ class Dots extends Notify {
 	/** @var string */
 	protected $_format = '{:msg}{:dots}  ({:elapsed}, {:speed}/s)';
 	/** @var int */
-	protected $_iteration = 0;
+	protected $_display_iteration = 0;
 
 	/**
 	 * Instantiates a Notification object.
@@ -44,6 +44,16 @@ class Dots extends Notify {
 	}
 
 	/**
+	 * Reset the notifier state so the same instance can be used in multiple loops.
+	 *
+	 * @return void
+	 */
+	public function reset() {
+		parent::reset();
+		$this->_display_iteration = 0;
+	}
+
+	/**
 	 * Prints the correct number of dots to `STDOUT` with the time elapsed and
 	 * tick speed.
 	 *
@@ -57,7 +67,7 @@ class Dots extends Notify {
 	public function display($finish = false) {
 		$repeat = $this->_dots;
 		if (!$finish) {
-			$repeat = $this->_iteration++ % $repeat;
+			$repeat = $this->_display_iteration++ % $repeat;
 		}
 
 		$msg = $this->_message;
