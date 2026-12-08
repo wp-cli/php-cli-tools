@@ -167,6 +167,11 @@ function safe_strlen( $str, $encoding = false ) {
 	// Allow for selective testings - "1" bit set tests grapheme_strlen(), "2" preg_match_all( '/\X/u' ), "4" mb_strlen(), "other" strlen().
 	$test_safe_strlen = (int) getenv( 'PHP_CLI_TOOLS_TEST_SAFE_STRLEN' );
 
+	// Fast path for printable ASCII strings.
+	if ( ! $test_safe_strlen && ( ! $encoding || 'UTF-8' === $encoding || 'ASCII' === $encoding ) && 0 === preg_match( '/[^\x20-\x7e]/', $str ) ) {
+		return strlen( $str );
+	}
+
 	// Assume UTF-8 if no encoding given - `grapheme_strlen()` will return false on failure.
 	if ( ( ! $encoding || 'UTF-8' === $encoding ) && can_use_icu() && is_int( $length = grapheme_strlen( $str ) ) ) {
 		if ( ! $test_safe_strlen || ( $test_safe_strlen & 1 ) ) {
@@ -240,6 +245,11 @@ function safe_substr( $str, $start, $length = false, $is_width = false, $encodin
 	// Allow for selective testings - "1" bit set tests grapheme_substr(), "2" preg_split( '/\X/' ), "4" mb_substr(), "8" substr().
 	$test_safe_substr = (int) getenv( 'PHP_CLI_TOOLS_TEST_SAFE_SUBSTR' );
 
+	// Fast path for printable ASCII strings.
+	if ( ! $test_safe_substr && ( ! $encoding || 'UTF-8' === $encoding || 'ASCII' === $encoding ) && 0 === preg_match( '/[^\x20-\x7e]/', $str ) ) {
+		return substr( $str, $start, $length );
+	}
+
 	// Assume UTF-8 if no encoding given - `grapheme_substr()` will return false (not null like `grapheme_strlen()`) if given non-UTF-8 string.
 	if ( ( ! $encoding || 'UTF-8' === $encoding ) && can_use_icu() && false !== ( $try = grapheme_substr( $str, $start, $length ) ) ) {
 		if ( ! $test_safe_substr || ( $test_safe_substr & 1 ) ) {
@@ -280,21 +290,31 @@ function safe_substr( $str, $start, $length = false, $is_width = false, $encodin
  * @return string
  */
 function _safe_substr_eaw( $str, $length ) {
-	// Set the East Asian Width regex.
-	$eaw_regex = get_unicode_regexs( 'eaw' );
-	assert( is_string( $eaw_regex ) );
+	// Set the East Asian Width and Mark regexs.
+	$regexs = get_unicode_regexs();
+	assert( is_array( $regexs ) );
+	list( $eaw_regex, $m_regex ) = $regexs;
 
 	// If there's any East Asian double-width chars...
 	if ( preg_match( $eaw_regex, $str ) ) {
 		// Note that if the length ends in the middle of a double-width char, the char is excluded, not included.
 
-		// See if it's all EAW.
-		if ( function_exists( 'mb_substr' ) && preg_match_all( $eaw_regex, $str, $dummy /*needed for PHP 5.3*/ ) === $length ) {
+		// See if it's all EAW (without combining marks that could be split by mb_substr).
+		if ( function_exists( 'mb_substr' ) && ! preg_match( $m_regex, $str ) && preg_match_all( $eaw_regex, $str, $dummy /*needed for PHP 5.3*/ ) === $length ) {
 			// Just halve the length so (rounded down to a minimum of 1).
 			$str = mb_substr( $str, 0, max( (int) ( $length / 2 ), 1 ), 'UTF-8' );
 		} else {
-			// Explode string into an array of UTF-8 chars. Based on core `_mb_substr()` in "wp-includes/compat.php".
-			$chars = preg_split( '/([\x00-\x7f\xc2-\xf4][^\x00-\x7f\xc2-\xf4]*)/', $str, $length + 1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+			// Explode string into an array of grapheme clusters when supported, otherwise UTF-8 chars.
+			$chars = false;
+			if ( can_use_pcre_x() ) {
+				$chars = preg_split( '/(\X)/u', $str, $length + 1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+				if ( preg_last_error() ) {
+					$chars = false;
+				}
+			}
+			if ( false === $chars ) {
+				$chars = preg_split( '/([\x00-\x7f\xc2-\xf4][^\x00-\x7f\xc2-\xf4]*)/', $str, $length + 1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
+			}
 			if ( false === $chars ) {
 				$chars = array( $str );
 			}
@@ -339,25 +359,30 @@ function safe_str_pad( $string, $length, $encoding = false ) {
  */
 function strwidth( $string, $encoding = false ) {
 	$string = (string) $string;
-	
+
+	// Allow for selective testings - "1" bit set tests grapheme_strlen(), "2" preg_match_all( '/\X/u' ), "4" mb_strwidth(), "other" safe_strlen().
+	$test_strwidth = (int) getenv( 'PHP_CLI_TOOLS_TEST_STRWIDTH' );
+
+	// Fast path for printable ASCII strings.
+	if ( ! $test_strwidth && ( ! $encoding || 'UTF-8' === $encoding || 'ASCII' === $encoding ) && 0 === preg_match( '/[^\x20-\x7e]/', $string ) ) {
+		return strlen( $string );
+	}
+
 	// Set the East Asian Width and Mark regexs.
 	$regexs = get_unicode_regexs();
 	assert( is_array( $regexs ) );
 	list( $eaw_regex, $m_regex ) = $regexs;
 
-	// Allow for selective testings - "1" bit set tests grapheme_strlen(), "2" preg_match_all( '/\X/u' ), "4" mb_strwidth(), "other" safe_strlen().
-	$test_strwidth = (int) getenv( 'PHP_CLI_TOOLS_TEST_STRWIDTH' );
-
-	// Assume UTF-8 if no encoding given - `grapheme_strlen()` will return null if given non-UTF-8 string.
-	if ( ( ! $encoding || 'UTF-8' === $encoding ) && can_use_icu() && null !== ( $width = grapheme_strlen( $string ) ) ) {
+	// Assume UTF-8 if no encoding given - `grapheme_strlen()` will return null/false if given non-UTF-8 string.
+	if ( ( ! $encoding || 'UTF-8' === $encoding ) && can_use_icu() && is_int( $width = grapheme_strlen( $string ) ) ) {
 		if ( ! $test_strwidth || ( $test_strwidth & 1 ) ) {
-			return $width + preg_match_all( $eaw_regex, $string, $dummy /*needed for PHP 5.3*/ );
+			return $width + (int) preg_match_all( $eaw_regex, $string, $dummy /*needed for PHP 5.3*/ );
 		}
 	}
 	// Assume UTF-8 if no encoding given - `preg_match_all()` will return false if given non-UTF-8 string.
 	if ( ( ! $encoding || 'UTF-8' === $encoding ) && can_use_pcre_x() && false !== ( $width = preg_match_all( '/\X/u', $string, $dummy /*needed for PHP 5.3*/ ) ) ) {
 		if ( ! $test_strwidth || ( $test_strwidth & 2 ) ) {
-			return $width + preg_match_all( $eaw_regex, $string, $dummy /*needed for PHP 5.3*/ );
+			return $width + (int) preg_match_all( $eaw_regex, $string, $dummy /*needed for PHP 5.3*/ );
 		}
 	}
 	// Legacy encodings and old PHPs will reach here.
@@ -368,7 +393,7 @@ function strwidth( $string, $encoding = false ) {
 		$width = is_string( $encoding ) ? mb_strwidth( $string, $encoding ) : mb_strwidth( $string ); // mbstring funcs can fail if given `$encoding` arg that evals to false.
 		if ( 'UTF-8' === $encoding ) {
 			// Subtract combining characters.
-			$width -= preg_match_all( $m_regex, $string, $dummy /*needed for PHP 5.3*/ );
+			$width -= (int) preg_match_all( $m_regex, $string, $dummy /*needed for PHP 5.3*/ );
 		}
 		if ( ! $test_strwidth || ( $test_strwidth & 4 ) ) {
 			return $width;
