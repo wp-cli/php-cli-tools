@@ -90,7 +90,7 @@ class Test_Table extends TestCase {
 
 		$out = $table->getDisplayLines();
 		for ( $i = 0; $i < count( $out ); $i++ ) {
-			$this->assertEquals( $constraint_width, \cli\strwidth( $out[$i] ) );
+			$this->assertSame( $constraint_width, \cli\strwidth( $out[$i] ) );
 		}
 
 		$constraint_width = 81;
@@ -101,13 +101,12 @@ class Test_Table extends TestCase {
 
 		$out = $table->getDisplayLines();
 		for ( $i = 0; $i < count( $out ); $i++ ) {
-			$this->assertEquals( $constraint_width, \cli\strwidth( $out[$i] ) );
+			$this->assertSame( $constraint_width, \cli\strwidth( $out[$i] ) );
 		}
 	}
 
 	public function test_column_odd_single_width_with_double_width(): void {
 
-		$dummy = new cli\Table;
 		$renderer = new cli\table\Ascii;
 
 		$strip_borders = function ( $a ) {
@@ -178,7 +177,7 @@ class Test_Table extends TestCase {
 
 		$out = $table->getDisplayLines();
 		for ( $i = 0; $i < count( $out ); $i++ ) {
-			$this->assertEquals( $constraint_width, \cli\strwidth( $out[$i] ) );
+			$this->assertSame( $constraint_width, \cli\strwidth( $out[$i] ) );
 		}
 
 		$constraint_width = 81;
@@ -189,7 +188,7 @@ class Test_Table extends TestCase {
 
 		$out = $table->getDisplayLines();
 		for ( $i = 0; $i < count( $out ); $i++ ) {
-			$this->assertEquals( $constraint_width, \cli\strwidth( $out[$i] ) );
+			$this->assertSame( $constraint_width, \cli\strwidth( $out[$i] ) );
 		}
 
 		$constraint_width = 200;
@@ -200,7 +199,7 @@ class Test_Table extends TestCase {
 
 		$out = $table->getDisplayLines();
 		for ( $i = 0; $i < count( $out ); $i++ ) {
-			$this->assertEquals( $constraint_width, \cli\strwidth( $out[$i] ) );
+			$this->assertSame( $constraint_width, \cli\strwidth( $out[$i] ) );
 		}
 	}
 
@@ -419,11 +418,11 @@ class Test_Table extends TestCase {
 		$table->addRow( array( 'Alice', '30' ) );
 		$table->addRow( array( 'Bob', '25' ) );
 
-		$this->assertEquals( 2, $table->countRows() );
+		$this->assertSame( 2, $table->countRows() );
 
 		$table->resetRows();
 
-		$this->assertEquals( 0, $table->countRows() );
+		$this->assertSame( 0, $table->countRows() );
 
 		// Headers should still be intact
 		$out = $table->getDisplayLines();

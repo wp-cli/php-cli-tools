@@ -302,7 +302,7 @@ class Table {
 	 * @return array<int, string>
 	 */
 	private function getHeaderLines() {
-		$this->_renderer->setWidths( $this->_width, $fallback = true );
+		$this->_renderer->setWidths( $this->_width, true );
 		$this->_renderer->setHeaders( $this->_headers );
 		$this->_renderer->setAlignments( $this->_alignments );
 		$border = $this->_renderer->border();

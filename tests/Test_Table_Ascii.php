@@ -392,6 +392,6 @@ OUT;
 		$this->assertIsString($actual);
 		$actual = str_replace("\r\n", "\n", $actual);
 		$expected = str_replace("\r\n", "\n", $expected);
-		$this->assertEquals($expected, $actual);
+		$this->assertSame($expected, $actual);
 	}
 }
