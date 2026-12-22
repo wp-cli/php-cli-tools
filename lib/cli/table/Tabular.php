@@ -56,12 +56,12 @@ class Tabular extends Renderer {
 
 		if ( ! empty( $extra_rows ) ) {
 			$empty_row = array_fill_keys( array_keys( $first_row ), '' );
-			foreach ( $extra_rows as $col => $split_lines ) {
-				foreach ( $split_lines as $i => $line ) {
+			foreach ( $extra_rows as $extra_col => $extra_lines ) {
+				foreach ( $extra_lines as $i => $line ) {
 					if ( ! isset( $rows[ $i + 1 ] ) ) {
 						$rows[ $i + 1 ] = $empty_row;
 					}
-					$rows[ $i + 1 ][ $col ] = $line;
+					$rows[ $i + 1 ][ $extra_col ] = $line;
 				}
 			}
 		}

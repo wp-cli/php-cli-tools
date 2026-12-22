@@ -320,8 +320,9 @@ function _safe_substr_eaw( $str, $length ) {
 			}
 			$cnt = min( count( $chars ), $length );
 			$width = $length;
+			$length = 0;
 
-			for ( $length = 0; $length < $cnt && $width > 0; $length++ ) {
+			for ( ; $length < $cnt && $width > 0; $length++ ) {
 				$width -= preg_match( $eaw_regex, $chars[ $length ] ) ? 2 : 1;
 			}
 			// Round down to a minimum of 1.

@@ -104,7 +104,7 @@ class Ascii extends Renderer {
 			if ( ! empty( $resize_widths ) && $extra_width ) {
 				$avg_extra_width = (int) floor( $extra_width / count( $resize_widths ) );
 				foreach ( $widths as &$width ) {
-					if ( in_array( $width, $resize_widths ) ) {
+					if ( in_array( $width, $resize_widths, true ) ) {
 						$width = $avg + $avg_extra_width;
 						array_shift( $resize_widths );
 						// Last item gets the cake

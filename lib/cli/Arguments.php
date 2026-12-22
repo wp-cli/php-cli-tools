@@ -352,7 +352,7 @@ class Arguments implements \ArrayAccess {
 		}
 
 		foreach ($this->_flags as $master => $settings) {
-			if (in_array($flag, (array)$settings['aliases'])) {
+			if (in_array($flag, (array)$settings['aliases'], true)) {
 				if (isset($obj)) {
 					$obj->key = $master;
 				}
@@ -428,7 +428,7 @@ class Arguments implements \ArrayAccess {
 		}
 
 		foreach ($this->_options as $master => $settings) {
-			if (in_array($option, (array)$settings['aliases'])) {
+			if (in_array($option, (array)$settings['aliases'], true)) {
 				if (isset($obj)) {
 					$obj->key = $master;
 				}
