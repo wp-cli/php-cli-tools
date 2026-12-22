@@ -351,8 +351,9 @@ class Arguments implements \ArrayAccess {
 			return $this->_flags[$flag];
 		}
 
+		$flag = (string) $flag;
 		foreach ($this->_flags as $master => $settings) {
-			if (in_array($flag, (array)$settings['aliases'], true)) {
+			if (in_array($flag, $this->_normalizeAliases($settings['aliases']), true)) {
 				if (isset($obj)) {
 					$obj->key = $master;
 				}
@@ -427,8 +428,9 @@ class Arguments implements \ArrayAccess {
 			return $this->_options[$option];
 		}
 
+		$option = (string) $option;
 		foreach ($this->_options as $master => $settings) {
-			if (in_array($option, (array)$settings['aliases'], true)) {
+			if (in_array($option, $this->_normalizeAliases($settings['aliases']), true)) {
 				if (isset($obj)) {
 					$obj->key = $master;
 				}
@@ -524,6 +526,23 @@ class Arguments implements \ArrayAccess {
 				$this[$option] = $settings['default'];
 			}
 		}
+	}
+
+	/**
+	 * Normalize configured string and integer aliases to strings for strict lookup.
+	 *
+	 * @param mixed $aliases Configured alias or list of aliases.
+	 * @return array<int, string>
+	 */
+	private function _normalizeAliases($aliases) {
+		$normalized = array();
+		foreach ((array)$aliases as $alias) {
+			if (is_string($alias) || is_int($alias)) {
+				$normalized[] = (string)$alias;
+			}
+		}
+
+		return $normalized;
 	}
 
 	/**
