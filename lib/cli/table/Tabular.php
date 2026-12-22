@@ -28,11 +28,11 @@ class Tabular extends Renderer {
 	/**
 	 * Renders a row for output.
 	 *
-	 * @param array<int, mixed> $row The table row.
+	 * @param array<int|string, mixed> $row The table row.
 	 * @return string The formatted table row.
 	 */
 	public function row( array $row ) {
-		/** @var array<int, array<int, string>> $rows */
+		/** @var array<int, array<int|string, string>> $rows */
 		$rows       = array();
 		$first_row  = array();
 		$extra_rows = array();

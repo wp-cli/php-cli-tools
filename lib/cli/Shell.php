@@ -25,6 +25,7 @@ class Shell {
 	 * @todo Test on more systems.
 	 */
 	static public function columns() {
+		/** @var int|null $columns */
 		static $columns;
 
 		if ( getenv( 'PHP_CLI_TOOLS_TEST_SHELL_COLUMNS_RESET' ) ) {

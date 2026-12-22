@@ -109,8 +109,9 @@ class Test_Table extends TestCase {
 
 		$renderer = new cli\table\Ascii;
 
-		$strip_borders = function ( $a ) {
-			return array_map( function ( $v ) {
+		$strip_borders = function ( array $a ) {
+			/** @var list<string> $a */
+			return array_map( function ( string $v ) {
 				return substr( rtrim( $v, "\r" ), 2, -2 );
 			}, $a );
 		};

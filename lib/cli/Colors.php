@@ -435,7 +435,8 @@ class Colors {
 								$chars = false;
 								break;
 							}
-							$chars[]     = $char;
+							$chars[] = $char;
+							/** @var int $next */
 							$byte_offset = $next;
 						}
 					} elseif ( \cli\can_use_pcre_x() ) {

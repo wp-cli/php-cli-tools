@@ -17,7 +17,7 @@ namespace cli\table;
  */
 abstract class Renderer {
 	/**
-	 * @var array<int, int>
+	 * @var array<int|string, int>
 	 */
 	protected $_widths = array();
 
@@ -27,14 +27,14 @@ abstract class Renderer {
 	protected $_alignments = array();
 
 	/**
-	 * @var array<int, string>
+	 * @var array<int|string, string>
 	 */
 	protected $_headers = array();
 
 	/**
 	 * Constructor.
 	 *
-	 * @param array<int, int> $widths     Column widths.
+	 * @param array<int|string, int> $widths     Column widths.
 	 * @param array<string|int, int> $alignments Column alignments.
 	 */
 	public function __construct(array $widths = array(), array $alignments = array()) {
@@ -66,7 +66,7 @@ abstract class Renderer {
 	/**
 	 * Set the headers of the table.
 	 *
-	 * @param array<int, string> $headers The headers of the table.
+	 * @param array<int|string, string> $headers The headers of the table.
 	 * @return void
 	 */
 	public function setHeaders(array $headers) {
@@ -76,8 +76,8 @@ abstract class Renderer {
 	/**
 	 * Set the widths of each column in the table.
 	 *
-	 * @param array<int, int> $widths   The widths of the columns.
-	 * @param bool            $fallback Whether to use these values as fallback only.
+	 * @param array<int|string, int> $widths   The widths of the columns.
+	 * @param bool                   $fallback Whether to use these values as fallback only.
 	 * @return void
 	 */
 	public function setWidths(array $widths, $fallback = false) {
@@ -102,7 +102,7 @@ abstract class Renderer {
 	/**
 	 * Renders a row for output.
 	 *
-	 * @param array<int, mixed> $row The table row.
+	 * @param array<int|string, mixed> $row The table row.
 	 * @return string The formatted table row.
 	 */
 	abstract public function row( array $row );

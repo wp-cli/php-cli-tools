@@ -57,7 +57,7 @@ class Arguments implements \ArrayAccess {
 		if ( ! is_array( $input ) ) {
 			$input = array();
 		}
-		$this->_input = array_map( function( $item ) { return is_scalar( $item ) ? (string) $item : ''; }, $input );
+		$this->_input = array_map( function( $item ) { return is_scalar( $item ) ? (string) $item : ''; }, array_values( $input ) );
 		$this->setStrict( ! empty( $options['strict'] ) );
 
 		if ( isset( $options['flags'] ) && is_array( $options['flags'] ) ) {
