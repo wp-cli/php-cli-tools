@@ -486,7 +486,9 @@ class Test_Arguments extends TestCase
 
 		$help = $args->getHelpScreen()->render();
 		$this->assertStringContainsString( '--one, -1', $help );
+		$this->assertStringContainsString( '--four, -4', $help );
 		$this->assertStringContainsString( '--five, -5', $help );
+		$this->assertStringContainsString( '--eight, -8', $help );
 
 		$args->parse();
 		$this->assertSame( array(), $args->getInvalidArguments() );
@@ -502,14 +504,21 @@ class Test_Arguments extends TestCase
 		$this->assertSame( 'ten-val', $args['ten'] );
 	}
 
-	public function testBooleanAndNullAliasesAreNotCoercedToStrings(): void {
+	public function testBooleanFloatAndNullAliasesAreNotCoercedToStrings(): void {
 		$args = new \cli\Arguments();
-		$args->addFlag( 'flag', array( 'aliases' => array( true, false, null ) ) );
-		$args->addOption( 'option', array( 'aliases' => array( true, false, null ) ) );
+		$args->addFlag( 'flag', array( 'aliases' => array( true, false, 1.5, null ) ) );
+		$args->addOption( 'option', array( 'aliases' => array( true, false, 1.5, null ) ) );
 
-		foreach ( array( '1', 1, '0', 0, '' ) as $lookup ) {
+		foreach ( array( '1', 1, '0', 0, '1.5', '' ) as $lookup ) {
 			$this->assertNull( $args->getFlag( $lookup ) );
 			$this->assertNull( $args->getOption( $lookup ) );
 		}
+
+		$help = $args->getHelpScreen()->render();
+		$this->assertStringContainsString( '--flag', $help );
+		$this->assertStringContainsString( '--option', $help );
+		$this->assertStringNotContainsString( '-1', $help );
+		$this->assertStringNotContainsString( '-0', $help );
+		$this->assertStringNotContainsString( '--1.5', $help );
 	}
 }

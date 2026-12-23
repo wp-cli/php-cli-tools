@@ -166,12 +166,12 @@ class HelpScreen {
 			$names = array( '--' . $option );
 
 			$aliases = $settings['aliases'];
-			if ( is_string( $aliases ) && '' !== $aliases ) {
+			if ( ( is_string( $aliases ) && '' !== $aliases ) || is_int( $aliases ) ) {
 				$aliases = array( $aliases );
 			}
 			if ( is_array( $aliases ) ) {
 				foreach ( $aliases as $alias ) {
-					$alias_str = is_scalar( $alias ) ? (string) $alias : '';
+					$alias_str = is_string( $alias ) || is_int( $alias ) ? (string) $alias : '';
 					if ( '' === $alias_str ) {
 						continue;
 					}
