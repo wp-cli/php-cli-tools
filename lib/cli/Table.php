@@ -25,13 +25,13 @@ use cli\table\Tabular;
 class Table {
 	/** @var \cli\table\Renderer */
 	protected $_renderer;
-	/** @var array<int, string> */
+	/** @var array<int|string, string> */
 	protected $_headers = array();
-	/** @var array<int, string> */
+	/** @var array<int|string, string> */
 	protected $_footers = array();
-	/** @var array<int, int> */
+	/** @var array<int|string, int> */
 	protected $_width = array();
-	/** @var array<int, array<int, string>> */
+	/** @var array<int, array<int|string, string>> */
 	protected $_rows = array();
 	/** @var array<string, int>|array<int, int> */
 	protected $_alignments = array();
@@ -152,8 +152,8 @@ class Table {
 	/**
 	 * Loops through the row and sets the maximum width for each column.
 	 *
-	 * @param array<int, string>  $row  The table row.
-	 * @return array<int, string> $row
+	 * @param array<int|string, string>  $row  The table row.
+	 * @return array<int|string, string> $row
 	 */
 	protected function checkRow( array $row ) {
 		foreach ( $row as $column => $str ) {
@@ -302,7 +302,7 @@ class Table {
 	 * @return array<int, string>
 	 */
 	private function getHeaderLines() {
-		$this->_renderer->setWidths( $this->_width, $fallback = true );
+		$this->_renderer->setWidths( $this->_width, true );
 		$this->_renderer->setHeaders( $this->_headers );
 		$this->_renderer->setAlignments( $this->_alignments );
 		$border = $this->_renderer->border();
@@ -321,7 +321,7 @@ class Table {
 	/**
 	 * Get the lines of a row.
 	 *
-	 * @param array<int, string> $row The row.
+	 * @param array<int|string, string> $row The row.
 	 * @return array<int, string>
 	 */
 	private function getRowLines( array $row ) {
@@ -377,7 +377,7 @@ class Table {
 	/**
 	 * Set the headers of the table.
 	 *
-	 * @param array<int, string>  $headers  An array of strings containing column header names.
+	 * @param array<int|string, string>  $headers  An array of strings containing column header names.
 	 * @return void
 	 */
 	public function setHeaders( array $headers ) {
@@ -387,7 +387,7 @@ class Table {
 	/**
 	 * Set the footers of the table.
 	 *
-	 * @param array<int, string>  $footers  An array of strings containing column footers names.
+	 * @param array<int|string, string>  $footers  An array of strings containing column footers names.
 	 * @return void
 	 */
 	public function setFooters( array $footers ) {
@@ -422,7 +422,7 @@ class Table {
 	/**
 	 * Add a row to the table.
 	 *
-	 * @param array<int, string>  $row  The row data.
+	 * @param array<int|string, string>  $row  The row data.
 	 * @see cli\Table::checkRow()
 	 * @return void
 	 */
@@ -433,7 +433,7 @@ class Table {
 	/**
 	 * Clears all previous rows and adds the given rows.
 	 *
-	 * @param array<int, array<int, string>>  $rows  A 2-dimensional array of row data.
+	 * @param array<int, array<int|string, string>>  $rows  A 2-dimensional array of row data.
 	 * @see cli\Table::addRow()
 	 * @return void
 	 */
@@ -483,7 +483,7 @@ class Table {
 	/**
 	 * Is a column in an Ascii table pre-colorized?
 	 *
-	 * @param int $column Column index to check.
+	 * @param int|string $column Column index to check.
 	 * @return bool True if whole Ascii table is marked as pre-colorized, or if the individual column is pre-colorized; else false.
 	 * @see cli\Ascii::isPreColorized()
 	 */

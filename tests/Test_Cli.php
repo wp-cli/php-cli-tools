@@ -14,28 +14,28 @@ class Test_Cli extends TestCase {
 	}
 
 	function test_string_length(): void {
-		$this->assertEquals( \cli\Colors::length( 'x' ), 1 );
-		$this->assertEquals( \cli\Colors::length( '日' ), 1 );
+		$this->assertSame( \cli\Colors::length( 'x' ), 1 );
+		$this->assertSame( \cli\Colors::length( '日' ), 1 );
 	}
 
 	function test_string_width(): void {
-		$this->assertEquals( \cli\Colors::width( 'x' ), 1 );
-		$this->assertEquals( \cli\Colors::width( '日' ), 2 ); // Double-width char.
+		$this->assertSame( \cli\Colors::width( 'x' ), 1 );
+		$this->assertSame( \cli\Colors::width( '日' ), 2 ); // Double-width char.
 	}
 
 	function test_encoded_string_length(): void {
 
-		$this->assertEquals( \cli\Colors::length( 'hello' ), 5 );
-		$this->assertEquals( \cli\Colors::length( 'óra' ), 3 );
-		$this->assertEquals( \cli\Colors::length( '日本語' ), 3 );
+		$this->assertSame( \cli\Colors::length( 'hello' ), 5 );
+		$this->assertSame( \cli\Colors::length( 'óra' ), 3 );
+		$this->assertSame( \cli\Colors::length( '日本語' ), 3 );
 
 	}
 
 	function test_encoded_string_width(): void {
 
-		$this->assertEquals( \cli\Colors::width( 'hello' ), 5 );
-		$this->assertEquals( \cli\Colors::width( 'óra' ), 3 );
-		$this->assertEquals( \cli\Colors::width( '日本語' ), 6 ); // 3 double-width chars.
+		$this->assertSame( \cli\Colors::width( 'hello' ), 5 );
+		$this->assertSame( \cli\Colors::width( 'óra' ), 3 );
+		$this->assertSame( \cli\Colors::width( '日本語' ), 6 ); // 3 double-width chars.
 
 	}
 
@@ -117,7 +117,6 @@ class Test_Cli extends TestCase {
 		// Large string.
 		$large_str_str_start = 65536 * 2;
 		$large_str = str_repeat( 'a', $large_str_str_start ) . $str;
-		$large_str_len = strlen( $large_str ); // 128K + 18 bytes.
 
 		if ( \cli\can_use_icu() ) {
 			putenv( 'PHP_CLI_TOOLS_TEST_SAFE_SUBSTR=1' ); // Tests grapheme_substr().
@@ -272,8 +271,8 @@ class Test_Cli extends TestCase {
 	}
 
 	function test_colorized_string_length(): void {
-		$this->assertEquals( \cli\Colors::length( \cli\Colors::colorize( '%Gx%n', true ) ), 1 );
-		$this->assertEquals( \cli\Colors::length( \cli\Colors::colorize( '%G日%n', true ) ), 1 );
+		$this->assertSame( \cli\Colors::length( \cli\Colors::colorize( '%Gx%n', true ) ), 1 );
+		$this->assertSame( \cli\Colors::length( \cli\Colors::colorize( '%G日%n', true ) ), 1 );
 	}
 
 	function test_colorized_string_width(): void {
@@ -308,13 +307,13 @@ class Test_Cli extends TestCase {
 		$original = '%Gx';
 		$colorized = "\033[32;1mx";
 
-		$this->assertEquals( \cli\Colors::colorize( $original, true ), $colorized );
+		$this->assertSame( \cli\Colors::colorize( $original, true ), $colorized );
 	}
 
 	function test_colorize_when_colorize_is_forced(): void {
 		$original = '%gx%n';
 
-		$this->assertEquals( \cli\Colors::colorize( $original, false ), 'x' );
+		$this->assertSame( \cli\Colors::colorize( $original, false ), 'x' );
 	}
 
 	function test_binary_string_is_converted_back_to_original_string(): void {
@@ -323,10 +322,10 @@ class Test_Cli extends TestCase {
 		$colorized_string  = "\033[34m$string";
 
 		// Ensure colorization is applied correctly
-		$this->assertEquals( \cli\Colors::colorize( $string_with_color, true ), $colorized_string );
+		$this->assertSame( \cli\Colors::colorize( $string_with_color, true ), $colorized_string );
 
 		// Ensure that the colorization is reverted
-		$this->assertEquals( \cli\Colors::decolorize( $colorized_string ), $string );
+		$this->assertSame( \cli\Colors::decolorize( $colorized_string ), $string );
 	}
 
 	function test_string_cache(): void {
@@ -335,7 +334,7 @@ class Test_Cli extends TestCase {
 		$colorized_string  = "\033[30m$string";
 
 		// Ensure colorization works
-		$this->assertEquals( \cli\Colors::colorize( $string_with_color, true ), $colorized_string );
+		$this->assertSame( \cli\Colors::colorize( $string_with_color, true ), $colorized_string );
 
 		// Test that the value was cached appropriately
 		$test_cache = array(

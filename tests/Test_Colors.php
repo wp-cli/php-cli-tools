@@ -19,7 +19,7 @@ class Test_Colors extends TestCase {
 
 		$colored = Colors::color( $color );
 		$this->assertSame( Colors::colorize( $str ), Colors::color( $color ) );
-		if ( in_array( 'reset', $color ) ) {
+		if ( in_array( 'reset', $color, true ) ) {
 			$this->assertTrue( false !== strpos( $colored, '[0m' ) );
 		} else {
 			$this->assertTrue( false === strpos( $colored, '[0m' ) );

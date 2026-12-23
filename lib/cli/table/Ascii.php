@@ -67,8 +67,8 @@ class Ascii extends Renderer {
 	/**
 	 * Set the widths of each column in the table.
 	 *
-	 * @param array<int, int> $widths   The widths of the columns.
-	 * @param bool            $fallback Whether to use these values as fallback only.
+	 * @param array<int|string, int> $widths   The widths of the columns.
+	 * @param bool                   $fallback Whether to use these values as fallback only.
 	 * @return void
 	 */
 	public function setWidths( array $widths, $fallback = false ) {
@@ -104,7 +104,7 @@ class Ascii extends Renderer {
 			if ( ! empty( $resize_widths ) && $extra_width ) {
 				$avg_extra_width = (int) floor( $extra_width / count( $resize_widths ) );
 				foreach ( $widths as &$width ) {
-					if ( in_array( $width, $resize_widths ) ) {
+					if ( in_array( $width, $resize_widths, true ) ) {
 						$width = $avg + $avg_extra_width;
 						array_shift( $resize_widths );
 						// Last item gets the cake
@@ -182,7 +182,7 @@ class Ascii extends Renderer {
 	/**
 	 * Renders a row for output.
 	 *
-	 * @param array<int, mixed> $row The table row.
+	 * @param array<int|string, mixed> $row The table row.
 	 * @return string The formatted table row.
 	 */
 	public function row( array $row ) {
@@ -249,7 +249,7 @@ class Ascii extends Renderer {
 	/**
 	 * Get the alignment for a column.
 	 *
-	 * @param int $column Column index.
+	 * @param int|string $column Column index.
 	 * @return int Alignment constant (STR_PAD_LEFT, STR_PAD_RIGHT, or STR_PAD_BOTH).
 	 */
 	private function getColumnAlignment( $column ) {
@@ -263,8 +263,8 @@ class Ascii extends Renderer {
 	/**
 	 * Pad a column value.
 	 *
-	 * @param string $content The column content.
-	 * @param int    $column  The column index.
+	 * @param string     $content The column content.
+	 * @param int|string $column  The column index.
 	 * @return string The padded column.
 	 */
 	private function padColumn( $content, $column ) {
@@ -420,7 +420,7 @@ class Ascii extends Renderer {
 	/**
 	 * Is a column pre-colorized?
 	 *
-	 * @param int $column Column index to check.
+	 * @param int|string $column Column index to check.
 	 * @return bool True if whole table is marked as pre-colorized, or if the individual column is pre-colorized; else false.
 	 */
 	public function isPreColorized( $column ) {

@@ -49,7 +49,7 @@ abstract class Memoize {
 	protected function _unmemo($name) {
 		if ($name === true) {
 			$this->_memoCache = array();
-		} else {
+		} elseif (is_string($name)) {
 			unset($this->_memoCache[$name]);
 		}
 	}

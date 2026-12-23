@@ -320,8 +320,9 @@ function _safe_substr_eaw( $str, $length ) {
 			}
 			$cnt = min( count( $chars ), $length );
 			$width = $length;
+			$length = 0;
 
-			for ( $length = 0; $length < $cnt && $width > 0; $length++ ) {
+			for ( ; $length < $cnt && $width > 0; $length++ ) {
 				$width -= preg_match( $eaw_regex, $chars[ $length ] ) ? 2 : 1;
 			}
 			// Round down to a minimum of 1.
@@ -408,6 +409,7 @@ function strwidth( $string, $encoding = false ) {
  * @return bool
  */
 function can_use_icu() {
+	/** @var bool|null $can_use_icu */
 	static $can_use_icu = null;
 
 	if ( null === $can_use_icu ) {
@@ -424,6 +426,7 @@ function can_use_icu() {
  * @return bool
  */
 function can_use_pcre_x() {
+	/** @var bool|null $can_use_pcre_x */
 	static $can_use_pcre_x = null;
 
 	if ( null === $can_use_pcre_x ) {
@@ -443,13 +446,19 @@ function can_use_pcre_x() {
  * @return array<int, string>|string  Returns keyed array if not given $idx or $idx doesn't exist, otherwise the specific regex string.
  */
 function get_unicode_regexs( $idx = null ) {
+	/** @var string|null $eaw_regex */
 	static $eaw_regex; // East Asian Width regex. Characters that count as 2 characters as they're "wide" or "fullwidth". See http://www.unicode.org/reports/tr11/tr11-19.html
+	/** @var string|null $m_regex */
 	static $m_regex; // Mark characters regex (Unicode property "M") - mark combining "Mc", mark enclosing "Me" and mark non-spacing "Mn" chars that should be ignored for spacing purposes.
 	if ( null === $eaw_regex ) {
 		// Load both regexs generated from Unicode data.
 		require __DIR__ . '/unicode/regex.php';
 	}
 
+	/**
+	 * @var string $eaw_regex
+	 * @var string $m_regex
+	 */
 	if ( null !== $idx ) {
 		if ( 'eaw' === $idx ) {
 			return $eaw_regex;

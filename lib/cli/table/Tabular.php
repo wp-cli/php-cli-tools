@@ -28,11 +28,11 @@ class Tabular extends Renderer {
 	/**
 	 * Renders a row for output.
 	 *
-	 * @param array<int, mixed> $row The table row.
+	 * @param array<int|string, mixed> $row The table row.
 	 * @return string The formatted table row.
 	 */
 	public function row( array $row ) {
-		/** @var array<int, array<int, string>> $rows */
+		/** @var array<int, array<int|string, string>> $rows */
 		$rows       = array();
 		$first_row  = array();
 		$extra_rows = array();
@@ -56,12 +56,12 @@ class Tabular extends Renderer {
 
 		if ( ! empty( $extra_rows ) ) {
 			$empty_row = array_fill_keys( array_keys( $first_row ), '' );
-			foreach ( $extra_rows as $col => $split_lines ) {
-				foreach ( $split_lines as $i => $line ) {
+			foreach ( $extra_rows as $extra_col => $extra_lines ) {
+				foreach ( $extra_lines as $i => $line ) {
 					if ( ! isset( $rows[ $i + 1 ] ) ) {
 						$rows[ $i + 1 ] = $empty_row;
 					}
-					$rows[ $i + 1 ][ $col ] = $line;
+					$rows[ $i + 1 ][ $extra_col ] = $line;
 				}
 			}
 		}

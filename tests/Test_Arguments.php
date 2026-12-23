@@ -422,4 +422,103 @@ class Test_Arguments extends TestCase
 		$this->assertNull( $memo->__get( 'nullableProp' ) );
 		$this->assertSame( 1, $memo->calls );
 	}
+
+	public function testNumericFlagAndOptionAliases(): void {
+		$args = new \cli\Arguments(
+			array(
+				'strict' => true,
+				'input'  => array( '-1', '-2', '-3', '-0', '-4', '-5', 'five-val', '-6', 'six-val', '-7', 'seven-val', '-8', 'eight-val', '--10', 'ten-val' ),
+			)
+		);
+
+		$args->addFlag( 'one', array( 'aliases' => array( 1 ) ) );
+		$args->addFlag( 'two', array( 'aliases' => array( '2' ) ) );
+		$args->addFlag( array( 'three', 3 ) );
+		$args->addFlag( 'zero', array( 'aliases' => array( 0 ) ) );
+		$args->addFlag( 'four', array( 'aliases' => 4 ) );
+
+		$args->addOption( 'five', array( 'aliases' => array( 5 ) ) );
+		$args->addOption( 'six', array( 'aliases' => array( '6' ) ) );
+		$args->addOption( array( 'seven', 7 ) );
+		$args->addOption( 'eight', array( 'aliases' => 8 ) );
+		$args->addOption( 'ten', array( 'aliases' => array( 10 ) ) );
+
+		$one = $args->getFlag( 'one' );
+		$two = $args->getFlag( 'two' );
+		$this->assertNotNull( $one );
+		$this->assertNotNull( $two );
+		$this->assertSame( array( 1 ), $one['aliases'] );
+		$this->assertSame( $one, $args->getFlag( '1' ) );
+		$this->assertSame( $one, $args->getFlag( 1 ) );
+		$this->assertSame( $two, $args->getFlag( 2 ) );
+		$this->assertSame( $two, $args->getFlag( '2' ) );
+		$this->assertTrue( $args->isFlag( '3' ) );
+		$this->assertTrue( $args->isFlag( 3 ) );
+		$this->assertTrue( $args->isFlag( '0' ) );
+		$this->assertTrue( $args->isFlag( 0 ) );
+		$this->assertTrue( $args->isFlag( '4' ) );
+		$this->assertTrue( $args->isFlag( 4 ) );
+		$this->assertNull( $args->getFlag( '01' ) );
+		$this->assertNull( $args->getFlag( 'non-numeric' ) );
+		$this->assertNull( $args->getFlag( true ) );
+		$this->assertNull( $args->getFlag( false ) );
+		$this->assertNull( $args->getFlag( null ) );
+
+		$five = $args->getOption( 'five' );
+		$six  = $args->getOption( 'six' );
+		$this->assertNotNull( $five );
+		$this->assertNotNull( $six );
+		$this->assertSame( array( 5 ), $five['aliases'] );
+		$this->assertSame( $five, $args->getOption( '5' ) );
+		$this->assertSame( $five, $args->getOption( 5 ) );
+		$this->assertSame( $six, $args->getOption( 6 ) );
+		$this->assertSame( $six, $args->getOption( '6' ) );
+		$this->assertTrue( $args->isOption( '7' ) );
+		$this->assertTrue( $args->isOption( 7 ) );
+		$this->assertTrue( $args->isOption( '8' ) );
+		$this->assertTrue( $args->isOption( 8 ) );
+		$this->assertTrue( $args->isOption( '10' ) );
+		$this->assertTrue( $args->isOption( 10 ) );
+		$this->assertNull( $args->getOption( '05' ) );
+		$this->assertNull( $args->getOption( true ) );
+		$this->assertNull( $args->getOption( false ) );
+		$this->assertNull( $args->getOption( null ) );
+
+		$help = $args->getHelpScreen()->render();
+		$this->assertStringContainsString( '--one, -1', $help );
+		$this->assertStringContainsString( '--four, -4', $help );
+		$this->assertStringContainsString( '--five, -5', $help );
+		$this->assertStringContainsString( '--eight, -8', $help );
+
+		$args->parse();
+		$this->assertSame( array(), $args->getInvalidArguments() );
+		$this->assertTrue( $args['one'] );
+		$this->assertTrue( $args['two'] );
+		$this->assertTrue( $args['three'] );
+		$this->assertTrue( $args['zero'] );
+		$this->assertTrue( $args['four'] );
+		$this->assertSame( 'five-val', $args['five'] );
+		$this->assertSame( 'six-val', $args['six'] );
+		$this->assertSame( 'seven-val', $args['seven'] );
+		$this->assertSame( 'eight-val', $args['eight'] );
+		$this->assertSame( 'ten-val', $args['ten'] );
+	}
+
+	public function testBooleanFloatAndNullAliasesAreNotCoercedToStrings(): void {
+		$args = new \cli\Arguments();
+		$args->addFlag( 'flag', array( 'aliases' => array( true, false, 1.5, null ) ) );
+		$args->addOption( 'option', array( 'aliases' => array( true, false, 1.5, null ) ) );
+
+		foreach ( array( '1', 1, '0', 0, '1.5', '' ) as $lookup ) {
+			$this->assertNull( $args->getFlag( $lookup ) );
+			$this->assertNull( $args->getOption( $lookup ) );
+		}
+
+		$help = $args->getHelpScreen()->render();
+		$this->assertStringContainsString( '--flag', $help );
+		$this->assertStringContainsString( '--option', $help );
+		$this->assertStringNotContainsString( '-1', $help );
+		$this->assertStringNotContainsString( '-0', $help );
+		$this->assertStringNotContainsString( '--1.5', $help );
+	}
 }
