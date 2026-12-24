@@ -996,4 +996,69 @@ class Test_Table extends TestCase {
 		$this->expectException( \InvalidArgumentException::class );
 		$renderer->setMaxCellLines( 0 );
 	}
+
+	public function test_ascii_truncate_mode_preserves_pre_colorized_ansi_codes(): void {
+		Colors::enable( true );
+		try {
+			$green = Colors::color( 'green' );
+			$reset = Colors::getResetCode();
+
+			$renderer = new cli\table\Ascii();
+			$renderer->setWidths( array( 8 ) );
+			$renderer->setPreColorized( true );
+			$renderer->setWrappingMode( 'truncate' );
+
+			$out = $renderer->row( array( Colors::colorize( '%gabcdefghijkl%n', true ) ) );
+			$this->assertSame( "| {$green}abcde{$reset}... |", $out );
+
+			// Narrow width (<= 3) truncates without ellipsis and still resets color.
+			$renderer_narrow = new cli\table\Ascii();
+			$renderer_narrow->setWidths( array( 3 ) );
+			$renderer_narrow->setPreColorized( true );
+			$renderer_narrow->setWrappingMode( 'truncate' );
+
+			$out_narrow = $renderer_narrow->row( array( Colors::colorize( '%gabcdef%n', true ) ) );
+			$this->assertSame( "| {$green}abc{$reset} |", $out_narrow );
+		} finally {
+			Colors::enable( false );
+		}
+	}
+
+	public function test_ascii_word_wrap_preserves_pre_colorized_ansi_codes(): void {
+		Colors::enable( true );
+		try {
+			$green = Colors::color( 'green' );
+			$reset = Colors::getResetCode();
+
+			$renderer = new cli\table\Ascii();
+			$renderer->setWidths( array( 8 ) );
+			$renderer->setPreColorized( true );
+			$renderer->setWrappingMode( 'word-wrap' );
+
+			// Multi-word colored text resets at line end and restores color on continuation lines.
+			$out   = $renderer->row( array( Colors::colorize( '%ghello world%n', true ) ) );
+			$lines = explode( PHP_EOL, $out );
+			$this->assertSame(
+				array(
+					"| {$green}hello {$reset}   |",
+					"| {$green}world{$reset}    |",
+				),
+				$lines
+			);
+
+			// Long unbroken word after an active color preserves color on every split chunk.
+			$out_long   = $renderer->row( array( Colors::colorize( '%ghi abcdefghijkl%n', true ) ) );
+			$lines_long = explode( PHP_EOL, $out_long );
+			$this->assertSame(
+				array(
+					"| {$green}hi {$reset}      |",
+					"| {$green}abcdefgh{$reset} |",
+					"| {$green}ijkl{$reset}     |",
+				),
+				$lines_long
+			);
+		} finally {
+			Colors::enable( false );
+		}
+	}
 }
