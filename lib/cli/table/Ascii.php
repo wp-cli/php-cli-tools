@@ -65,6 +65,13 @@ class Ascii extends Renderer {
 	protected $_wrapping_mode = 'wrap'; // 'wrap', 'word-wrap', or 'truncate'
 
 	/**
+	 * Maximum number of rendered lines per cell, or null for unlimited.
+	 *
+	 * @var int|null
+	 */
+	protected $_max_cell_lines = null;
+
+	/**
 	 * Set the widths of each column in the table.
 	 *
 	 * @param array<int|string, int> $widths   The widths of the columns.
@@ -148,6 +155,22 @@ class Ascii extends Renderer {
 	}
 
 	/**
+	 * Set the maximum number of rendered lines per cell.
+	 *
+	 * Cells that wrap to more than this many lines are truncated with an ellipsis
+	 * on the final rendered line, preserving UTF-8 boundaries and ANSI color codes.
+	 *
+	 * @param int|null $max_lines Maximum number of lines per cell (>= 1), or null for unlimited.
+	 * @return void
+	 */
+	public function setMaxCellLines( $max_lines ) {
+		if ( null !== $max_lines && $max_lines < 1 ) {
+			throw new \InvalidArgumentException( "Invalid max cell lines '$max_lines'. Must be null or a positive integer." );
+		}
+		$this->_max_cell_lines = $max_lines;
+	}
+
+	/**
 	 * Set the characters used for rendering the Ascii table.
 	 *
 	 * The keys `corner`, `line` and `border` are used in rendering.
@@ -204,10 +227,22 @@ class Ascii extends Renderer {
 					}
 
 					$wrapped_lines = array();
+					$line_limit    = null !== $this->_max_cell_lines ? $this->_max_cell_lines + 1 : null;
+					$is_colorized  = self::isPreColorized( $col );
 					foreach ( $split_lines as $line ) {
-						foreach ( $this->wrapText( $line, $col_width, $encoding, self::isPreColorized( $col ) ) as $wrapped_line ) {
+						$remaining = null !== $line_limit ? $line_limit - count( $wrapped_lines ) : null;
+						foreach ( $this->wrapText( $line, $col_width, $encoding, $is_colorized, $remaining ) as $wrapped_line ) {
 							$wrapped_lines[] = $wrapped_line;
+							if ( null !== $line_limit && count( $wrapped_lines ) >= $line_limit ) {
+								break 2;
+							}
 						}
+					}
+
+					if ( null !== $this->_max_cell_lines && count( $wrapped_lines ) > $this->_max_cell_lines ) {
+						$wrapped_lines = array_slice( $wrapped_lines, 0, $this->_max_cell_lines );
+						$last_index    = $this->_max_cell_lines - 1;
+						$wrapped_lines[ $last_index ] = $this->appendEllipsis( $wrapped_lines[ $last_index ], $col_width, $encoding, $is_colorized );
 					}
 
 					$row[ $col ] = isset( $wrapped_lines[0] ) ? $wrapped_lines[0] : '';
@@ -240,6 +275,43 @@ class Ascii extends Renderer {
 			$lines[] = join( $this->_characters['border'], $row_values );
 		}
 		return implode( PHP_EOL, $lines );
+	}
+
+	/**
+	 * Truncate a rendered line if needed so an ellipsis fits within the column width.
+	 *
+	 * Preserves UTF-8 character boundaries, East Asian double-width characters,
+	 * and ANSI color escape sequences.
+	 *
+	 * @param string      $line            The line to append an ellipsis to.
+	 * @param int         $width           The column width.
+	 * @param string|bool $encoding        The text encoding.
+	 * @param bool        $is_precolorized Whether the text is pre-colorized.
+	 * @return string The truncated line with ellipsis (when width permits).
+	 */
+	protected function appendEllipsis( $line, $width, $encoding, $is_precolorized ) {
+		if ( $width <= self::ELLIPSIS_WIDTH ) {
+			if ( $is_precolorized ) {
+				$wrapped = Colors::wrapPreColorized( $line, $width, $encoding );
+				return isset( $wrapped[0] ) ? $wrapped[0] : '';
+			}
+			return (string) \cli\safe_substr( $line, 0, $width, true /*is_width*/, $encoding );
+		}
+
+		$max_content_width = $width - self::ELLIPSIS_WIDTH;
+		$line_width        = Colors::width( $line, $is_precolorized, $encoding );
+		if ( $line_width <= $max_content_width ) {
+			return $line . self::ELLIPSIS;
+		}
+
+		if ( $is_precolorized ) {
+			$wrapped   = Colors::wrapPreColorized( $line, $max_content_width, $encoding );
+			$truncated = isset( $wrapped[0] ) ? $wrapped[0] : '';
+			return $truncated . self::ELLIPSIS;
+		}
+
+		$truncated = (string) \cli\safe_substr( $line, 0, $max_content_width, true /*is_width*/, $encoding );
+		return $truncated . self::ELLIPSIS;
 	}
 
 	/**
@@ -286,13 +358,14 @@ class Ascii extends Renderer {
 	/**
 	 * Wrap text based on the configured wrapping mode.
 	 *
-	 * @param string      $text      The text to wrap.
-	 * @param int         $width     The maximum width.
-	 * @param string|bool $encoding  The text encoding.
+	 * @param string      $text            The text to wrap.
+	 * @param int         $width           The maximum width.
+	 * @param string|bool $encoding        The text encoding.
 	 * @param bool        $is_precolorized Whether the text is pre-colorized.
+	 * @param int|null    $max_lines       Optional. Stop wrapping once this many lines are produced.
 	 * @return array<int, string> Array of wrapped lines.
 	 */
-	protected function wrapText( $text, $width, $encoding, $is_precolorized ) {
+	protected function wrapText( $text, $width, $encoding, $is_precolorized, $max_lines = null ) {
 		if ( ! $width ) {
 			return array( $text );
 		}
@@ -326,18 +399,19 @@ class Ascii extends Renderer {
 			return Colors::wrapPreColorized( $text, $width, $encoding );
 		}
 
-		return $this->wrapPlainText( $text, $width, $encoding );
+		return $this->wrapPlainText( $text, $width, $encoding, $max_lines );
 	}
 
 	/**
 	 * Wrap non-colorized text at character boundaries in linear time.
 	 *
-	 * @param string      $text     The text to wrap.
-	 * @param int         $width    The maximum display width per line.
-	 * @param string|bool $encoding The text encoding.
+	 * @param string      $text      The text to wrap.
+	 * @param int         $width     The maximum display width per line.
+	 * @param string|bool $encoding  The text encoding.
+	 * @param int|null    $max_lines Optional. Stop wrapping once this many lines are produced.
 	 * @return array<int, string> Array of wrapped lines.
 	 */
-	protected function wrapPlainText( $text, $width, $encoding ) {
+	protected function wrapPlainText( $text, $width, $encoding, $max_lines = null ) {
 		if ( $width < 1 || '' === $text ) {
 			return array( $text );
 		}
@@ -346,6 +420,9 @@ class Ascii extends Renderer {
 
 		// Fast path for printable ASCII strings.
 		if ( $is_utf8_compatible && 0 === preg_match( '/[^\x20-\x7e]/', $text ) ) {
+			if ( null !== $max_lines && $max_lines > 0 ) {
+				$text = substr( $text, 0, $width * $max_lines );
+			}
 			return str_split( $text, $width );
 		}
 
@@ -358,7 +435,7 @@ class Ascii extends Renderer {
 			$byte_offset   = 0;
 			$text_bytes    = strlen( $text );
 
-			while ( $byte_offset < $text_bytes ) {
+			while ( $byte_offset < $text_bytes && ( null === $max_lines || count( $wrapped_lines ) < $max_lines ) ) {
 				$next  = $byte_offset;
 				$chunk = grapheme_extract( $text, $width, GRAPHEME_EXTR_COUNT, $byte_offset, $next );
 				if ( false === $chunk || '' === $chunk || $next <= $byte_offset ) {
@@ -396,8 +473,11 @@ class Ascii extends Renderer {
 					$char_width = preg_match( $eaw_regex, $char ) ? 2 : 1;
 					if ( $current_width + $char_width > $width && $current_width > 0 ) {
 						$wrapped_lines[] = $current_line;
-						$current_line    = '';
-						$current_width   = 0;
+						if ( null !== $max_lines && count( $wrapped_lines ) >= $max_lines ) {
+							return $wrapped_lines;
+						}
+						$current_line  = '';
+						$current_width = 0;
 					}
 					$current_line  .= $char;
 					$current_width += $char_width;
@@ -416,7 +496,7 @@ class Ascii extends Renderer {
 			$mb_encoding   = $encoding ? $encoding : mb_detect_encoding( $text, null, true /*strict*/ );
 			$char_len      = is_string( $mb_encoding ) ? mb_strlen( $text, $mb_encoding ) : mb_strlen( $text );
 			$wrapped_lines = array();
-			for ( $offset = 0; $offset < $char_len; $offset += $width ) {
+			for ( $offset = 0; $offset < $char_len && ( null === $max_lines || count( $wrapped_lines ) < $max_lines ); $offset += $width ) {
 				$wrapped_lines[] = is_string( $mb_encoding )
 					? mb_substr( $text, $offset, $width, $mb_encoding )
 					: mb_substr( $text, $offset, $width );
@@ -424,6 +504,9 @@ class Ascii extends Renderer {
 			return $wrapped_lines;
 		}
 
+		if ( null !== $max_lines && $max_lines > 0 ) {
+			$text = substr( $text, 0, $width * $max_lines );
+		}
 		return str_split( $text, $width );
 	}
 
