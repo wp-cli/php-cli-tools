@@ -580,11 +580,11 @@ class Ascii extends Renderer {
 	}
 
 	/**
-	 * Track the most recent active ANSI SGR color code after processing a text segment.
+	 * Track cumulative active ANSI SGR sequences after processing a text segment.
 	 *
 	 * @param string $segment      Text segment to scan for ANSI codes.
-	 * @param string $active_color Currently active ANSI code, or empty string.
-	 * @return string Updated active ANSI code.
+	 * @param string $active_color Currently active ANSI sequences, or empty string.
+	 * @return string Updated active ANSI sequences.
 	 */
 	private static function trackActiveAnsiColor( $segment, $active_color ) {
 		if ( false === strpos( $segment, "\x1b[" ) ) {
@@ -595,8 +595,10 @@ class Ascii extends Renderer {
 			foreach ( $matches[0] as $code ) {
 				if ( "\x1b[0m" === $code || "\x1b[m" === $code ) {
 					$active_color = '';
-				} else {
+				} elseif ( 0 === strncmp( $code, "\x1b[0;", 4 ) || 0 === strncmp( $code, "\x1b[0:", 4 ) ) {
 					$active_color = $code;
+				} else {
+					$active_color .= $code;
 				}
 			}
 		}

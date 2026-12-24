@@ -1057,6 +1057,18 @@ class Test_Table extends TestCase {
 				),
 				$lines_long
 			);
+
+			// Cumulative attributes (background + foreground) are both restored across line breaks.
+			$yellow_bg    = Colors::color( array( 'background' => 'yellow' ) );
+			$out_layered  = $renderer->row( array( Colors::colorize( '%3%ghello world%n', true ) ) );
+			$lines_layered = explode( PHP_EOL, $out_layered );
+			$this->assertSame(
+				array(
+					"| {$yellow_bg}{$green}hello {$reset}   |",
+					"| {$yellow_bg}{$green}world{$reset}    |",
+				),
+				$lines_layered
+			);
 		} finally {
 			Colors::enable( false );
 		}
