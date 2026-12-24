@@ -379,14 +379,7 @@ class Ascii extends Renderer {
 
 		// Handle truncate mode
 		if ( 'truncate' === $this->_wrapping_mode ) {
-			if ( $width <= self::ELLIPSIS_WIDTH ) {
-				// Not enough space for ellipsis, just truncate
-				return array( (string) \cli\safe_substr( $text, 0, $width, true /*is_width*/, $encoding ) );
-			}
-
-			// Truncate and add ellipsis
-			$truncated = (string) \cli\safe_substr( $text, 0, $width - self::ELLIPSIS_WIDTH, true /*is_width*/, $encoding );
-			return array( $truncated . self::ELLIPSIS );
+			return array( $this->appendEllipsis( $text, $width, $encoding, $is_precolorized ) );
 		}
 
 		// Handle word-wrap mode
@@ -523,6 +516,7 @@ class Ascii extends Renderer {
 		$wrapped_lines      = array();
 		$current_line       = '';
 		$current_line_width = 0;
+		$active_color       = '';
 
 		// Split by spaces and hyphens while keeping the delimiters
 		$words = preg_split( '/(\s+|-)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY );
@@ -537,16 +531,22 @@ class Ascii extends Renderer {
 			if ( $word_width > $width ) {
 				// Flush current line if not empty
 				if ( $current_line !== '' ) {
+					if ( $is_precolorized && '' !== $active_color ) {
+						$current_line .= Colors::getResetCode();
+					}
 					$wrapped_lines[]    = $current_line;
 					$current_line       = '';
 					$current_line_width = 0;
 				}
 
 				$chunks = $is_precolorized
-					? Colors::wrapPreColorized( $word, $width, $encoding )
+					? Colors::wrapPreColorized( $active_color . $word, $width, $encoding )
 					: $this->wrapPlainText( $word, $width, $encoding );
 				foreach ( $chunks as $chunk ) {
 					$wrapped_lines[] = $chunk;
+				}
+				if ( $is_precolorized ) {
+					$active_color = self::trackActiveAnsiColor( $word, $active_color );
 				}
 				continue;
 			}
@@ -554,13 +554,20 @@ class Ascii extends Renderer {
 			// Check if adding this word would exceed the width
 			if ( $current_line !== '' && $current_line_width + $word_width > $width ) {
 				// Start a new line
+				if ( $is_precolorized && '' !== $active_color ) {
+					$current_line .= Colors::getResetCode();
+				}
 				$wrapped_lines[]    = $current_line;
-				$current_line       = $word;
+				$current_line       = ( $is_precolorized ? $active_color : '' ) . $word;
 				$current_line_width = $word_width;
 			} else {
 				// Add to current line
 				$current_line       .= $word;
 				$current_line_width += $word_width;
+			}
+
+			if ( $is_precolorized ) {
+				$active_color = self::trackActiveAnsiColor( $word, $active_color );
 			}
 		}
 
@@ -570,6 +577,33 @@ class Ascii extends Renderer {
 		}
 
 		return $wrapped_lines ?: array( '' );
+	}
+
+	/**
+	 * Track cumulative active ANSI SGR sequences after processing a text segment.
+	 *
+	 * @param string $segment      Text segment to scan for ANSI codes.
+	 * @param string $active_color Currently active ANSI sequences, or empty string.
+	 * @return string Updated active ANSI sequences.
+	 */
+	private static function trackActiveAnsiColor( $segment, $active_color ) {
+		if ( false === strpos( $segment, "\x1b[" ) ) {
+			return $active_color;
+		}
+
+		if ( preg_match_all( '/\x1b\[[0-9;:]*m/', $segment, $matches ) ) {
+			foreach ( $matches[0] as $code ) {
+				if ( "\x1b[0m" === $code || "\x1b[m" === $code ) {
+					$active_color = '';
+				} elseif ( 0 === strncmp( $code, "\x1b[0;", 4 ) || 0 === strncmp( $code, "\x1b[0:", 4 ) ) {
+					$active_color = $code;
+				} else {
+					$active_color .= $code;
+				}
+			}
+		}
+
+		return $active_color;
 	}
 
 	/**
