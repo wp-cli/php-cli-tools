@@ -804,4 +804,80 @@ class Test_Table extends TestCase {
 		$this->assertSame( "c\tm", $out[2] );
 		$this->assertSame( "b\tz", $out[3] );
 	}
+
+	public function test_ascii_wraps_large_cells_without_data_loss(): void {
+		$renderer = new cli\table\Ascii();
+		$renderer->setConstraintWidth( 80 );
+
+		// Large ASCII value.
+		$table = new cli\Table();
+		$table->setRenderer( $renderer );
+		$table->setHeaders( array( 'Key', 'Value' ) );
+		$large_ascii = str_repeat( '0123456789', 1000 ); // 10,000 bytes.
+		$table->addRow( array( 'ascii', $large_ascii ) );
+
+		$out = $table->getDisplayLines();
+		// Reconstruct the Value column from rendered lines (excluding 3 header/border lines and final border).
+		$reconstructed = '';
+		for ( $i = 3; $i < count( $out ) - 1; $i++ ) {
+			$this->assertSame( 80, strlen( $out[ $i ] ) );
+			$parts          = explode( '|', $out[ $i ] );
+			$reconstructed .= trim( $parts[2] );
+		}
+		$this->assertSame( $large_ascii, $reconstructed );
+
+		// Large UTF-8 with multibyte & double-width CJK characters.
+		$renderer_utf8 = new cli\table\Ascii();
+		$renderer_utf8->setConstraintWidth( 80 );
+		$table_utf8 = new cli\Table();
+		$table_utf8->setRenderer( $renderer_utf8 );
+		$table_utf8->setHeaders( array( 'Key', 'Value' ) );
+		$large_utf8 = str_repeat( 'üあ', 2000 );
+		$table_utf8->addRow( array( 'utf8', $large_utf8 ) );
+
+		$out_utf8           = $table_utf8->getDisplayLines();
+		$reconstructed_utf8 = '';
+		for ( $i = 3; $i < count( $out_utf8 ) - 1; $i++ ) {
+			$this->assertSame( 80, \cli\strwidth( $out_utf8[ $i ] ) );
+			$parts               = explode( '|', $out_utf8[ $i ] );
+			$reconstructed_utf8 .= trim( $parts[2] );
+		}
+		$this->assertSame( $large_utf8, $reconstructed_utf8 );
+
+		// Many explicit newlines in a single cell.
+		$renderer_nl = new cli\table\Ascii();
+		$renderer_nl->setConstraintWidth( 80 );
+		$table_nl = new cli\Table();
+		$table_nl->setRenderer( $renderer_nl );
+		$table_nl->setHeaders( array( 'Key', 'Value' ) );
+		$many_lines = implode( "\n", array_fill( 0, 2000, 'line' ) );
+		$table_nl->addRow( array( 'nl', $many_lines ) );
+
+		$out_nl = $table_nl->getDisplayLines();
+		// 3 header/border lines + 2000 content lines + 1 bottom border.
+		$this->assertCount( 2004, $out_nl );
+		$this->assertSame( 80, strlen( $out_nl[3] ) );
+		$this->assertStringStartsWith( '| nl  | line ', $out_nl[3] );
+		$this->assertSame( 80, strlen( $out_nl[2002] ) );
+		$this->assertStringStartsWith( '|     | line ', $out_nl[2002] );
+	}
+
+	public function test_ascii_word_wrap_splits_large_unbroken_word(): void {
+		$renderer = new cli\table\Ascii();
+		$renderer->setConstraintWidth( 40 );
+		$renderer->setWrappingMode( 'word-wrap' );
+
+		$table = new cli\Table();
+		$table->setRenderer( $renderer );
+		$table->setHeaders( array( 'Key', 'Value' ) );
+		$long_word = str_repeat( 'abcdefghij', 500 );
+		$table->addRow( array( 'k', 'prefix ' . $long_word . ' suffix' ) );
+
+		$out = $table->getDisplayLines();
+		$this->assertStringContainsString( '| k   | prefix', $out[3] );
+		$this->assertStringContainsString( 'suffix', $out[ count( $out ) - 2 ] );
+		for ( $i = 0; $i < count( $out ); $i++ ) {
+			$this->assertSame( 40, strlen( $out[ $i ] ) );
+		}
+	}
 }
