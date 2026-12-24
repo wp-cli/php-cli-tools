@@ -187,12 +187,11 @@ class Ascii extends Renderer {
 	 */
 	public function row( array $row ) {
 
-		$extra_row_count = 0;
-		$extra_rows      = [];
+		$max_extra_rows = 0;
+		$extra_rows     = array();
+		$col_keys       = array_keys( $row );
 
 		if ( count( $row ) > 0 ) {
-			$extra_rows = array_fill_keys( array_keys( $row ), array() );
-
 			foreach ( $row as $col => $value ) {
 				$value              = ( is_scalar( $value ) || ( is_object( $value ) && method_exists( $value, '__toString' ) ) ) ? (string) $value : '';
 				$col_width          = $this->_widths[ $col ];
@@ -204,46 +203,43 @@ class Ascii extends Renderer {
 						$split_lines = array( $value );
 					}
 
-					$wrapped_lines = [];
+					$wrapped_lines = array();
 					foreach ( $split_lines as $line ) {
-						$line_wrapped  = $this->wrapText( $line, $col_width, $encoding, self::isPreColorized( $col ) );
-						$wrapped_lines = array_merge( $wrapped_lines, $line_wrapped );
+						foreach ( $this->wrapText( $line, $col_width, $encoding, self::isPreColorized( $col ) ) as $wrapped_line ) {
+							$wrapped_lines[] = $wrapped_line;
+						}
 					}
 
-					$row[ $col ] = (string) array_shift( $wrapped_lines );
-					foreach ( $wrapped_lines as $wrapped_line ) {
-						$extra_rows[ $col ][] = $wrapped_line;
-						++$extra_row_count;
+					$row[ $col ] = isset( $wrapped_lines[0] ) ? $wrapped_lines[0] : '';
+					$extra_count = count( $wrapped_lines ) - 1;
+					if ( $extra_count > 0 ) {
+						$extra_rows[ $col ] = $wrapped_lines;
+						if ( $extra_count > $max_extra_rows ) {
+							$max_extra_rows = $extra_count;
+						}
 					}
 				}
 			}
 		}
 
-		$row = array_map( array( $this, 'padColumn' ), $row, array_keys( $row ) );
+		$row = array_map( array( $this, 'padColumn' ), $row, $col_keys );
 		array_unshift( $row, '' ); // First border
 		array_push( $row, '' ); // Last border
 
-		$ret = join( $this->_characters['border'], $row );
-		if ( $extra_row_count ) {
-			do {
-				$row_values = array();
-				$has_more   = false;
-				foreach ( $extra_rows as $col => &$col_values ) {
-					$row_values[ $col ] = ! empty( $col_values ) ? array_shift( $col_values ) : '';
-					if ( count( $col_values ) ) {
-						$has_more = true;
-					}
-				}
-				unset( $col_values );
+		$lines = array( join( $this->_characters['border'], $row ) );
+		for ( $i = 1; $i <= $max_extra_rows; $i++ ) {
+			$row_values = array();
+			foreach ( $col_keys as $col ) {
+				$row_values[ $col ] = isset( $extra_rows[ $col ][ $i ] ) ? $extra_rows[ $col ][ $i ] : '';
+			}
 
-				$row_values = array_map( array( $this, 'padColumn' ), $row_values, array_keys( $row_values ) );
-				array_unshift( $row_values, '' ); // First border
-				array_push( $row_values, '' ); // Last border
+			$row_values = array_map( array( $this, 'padColumn' ), $row_values, $col_keys );
+			array_unshift( $row_values, '' ); // First border
+			array_push( $row_values, '' ); // Last border
 
-				$ret .= PHP_EOL . join( $this->_characters['border'], $row_values );
-			} while ( $has_more );
+			$lines[] = join( $this->_characters['border'], $row_values );
 		}
-		return $ret;
+		return implode( PHP_EOL, $lines );
 	}
 
 	/**
@@ -268,8 +264,12 @@ class Ascii extends Renderer {
 	 * @return string The padded column.
 	 */
 	private function padColumn( $content, $column ) {
+		$content = (string) $content;
+		if ( '' === $content ) {
+			return $this->_characters['padding'] . str_repeat( ' ', max( 0, $this->_widths[ $column ] ) ) . $this->_characters['padding'];
+		}
 		$alignment = $this->getColumnAlignment( $column );
-		$content   = str_replace( "\t", '    ', (string) $content );
+		$content   = str_replace( "\t", '    ', $content );
 		return $this->_characters['padding'] . Colors::pad( $content, $this->_widths[ $column ], $this->isPreColorized( $column ), false, $alignment ) . $this->_characters['padding'];
 	}
 
@@ -322,26 +322,109 @@ class Ascii extends Renderer {
 		}
 
 		// Default: character-boundary wrapping
-		$wrapped_lines = array();
-		$line          = $text;
-
-		// Use the new color-aware wrapping for pre-colorized content
 		if ( $is_precolorized ) {
-			$wrapped_lines = Colors::wrapPreColorized( $line, $width, $encoding );
-		} else {
-			// For non-colorized content, use character-boundary wrapping
-			do {
-				$wrapped_value = (string) \cli\safe_substr( $line, 0, $width, true /*is_width*/, $encoding );
-				$chunk_len     = \cli\safe_strlen( $wrapped_value, $encoding );
-				if ( 0 === $chunk_len ) {
-					break;
-				}
-				$wrapped_lines[] = $wrapped_value;
-				$line            = (string) \cli\safe_substr( $line, $chunk_len, null /*length*/, false /*is_width*/, $encoding );
-			} while ( '' !== $line );
+			return Colors::wrapPreColorized( $text, $width, $encoding );
 		}
 
-		return $wrapped_lines;
+		return $this->wrapPlainText( $text, $width, $encoding );
+	}
+
+	/**
+	 * Wrap non-colorized text at character boundaries in linear time.
+	 *
+	 * @param string      $text     The text to wrap.
+	 * @param int         $width    The maximum display width per line.
+	 * @param string|bool $encoding The text encoding.
+	 * @return array<int, string> Array of wrapped lines.
+	 */
+	protected function wrapPlainText( $text, $width, $encoding ) {
+		if ( $width < 1 || '' === $text ) {
+			return array( $text );
+		}
+
+		$is_utf8_compatible = ( ! $encoding || 'UTF-8' === $encoding || 'ASCII' === $encoding );
+
+		// Fast path for printable ASCII strings.
+		if ( $is_utf8_compatible && 0 === preg_match( '/[^\x20-\x7e]/', $text ) ) {
+			return str_split( $text, $width );
+		}
+
+		// UTF-8 with ICU: extract chunks by byte offset without re-scanning the remaining string.
+		if ( ( ! $encoding || 'UTF-8' === $encoding ) && \cli\can_use_icu() && function_exists( 'grapheme_extract' ) && is_int( grapheme_strlen( $text ) ) ) {
+			$eaw_regex = \cli\get_unicode_regexs( 'eaw' );
+			assert( is_string( $eaw_regex ) );
+
+			$wrapped_lines = array();
+			$byte_offset   = 0;
+			$text_bytes    = strlen( $text );
+
+			while ( $byte_offset < $text_bytes ) {
+				$next  = $byte_offset;
+				$chunk = grapheme_extract( $text, $width, GRAPHEME_EXTR_COUNT, $byte_offset, $next );
+				if ( false === $chunk || '' === $chunk || $next <= $byte_offset ) {
+					break;
+				}
+				if ( preg_match( $eaw_regex, $chunk ) ) {
+					$chunk       = \cli\_safe_substr_eaw( $chunk, $width );
+					$chunk_bytes = strlen( $chunk );
+					if ( 0 === $chunk_bytes ) {
+						break;
+					}
+					$wrapped_lines[] = $chunk;
+					$byte_offset    += $chunk_bytes;
+				} else {
+					$wrapped_lines[] = $chunk;
+					/** @var int $next */
+					$byte_offset = $next;
+				}
+			}
+
+			return $wrapped_lines;
+		}
+
+		// UTF-8 with PCRE \X: split into grapheme clusters once in O(N).
+		if ( ( ! $encoding || 'UTF-8' === $encoding ) && \cli\can_use_pcre_x() ) {
+			if ( false !== preg_match_all( '/\X/u', $text, $matches ) && ! preg_last_error() ) {
+				$eaw_regex = \cli\get_unicode_regexs( 'eaw' );
+				assert( is_string( $eaw_regex ) );
+
+				$wrapped_lines = array();
+				$current_line  = '';
+				$current_width = 0;
+
+				foreach ( $matches[0] as $char ) {
+					$char_width = preg_match( $eaw_regex, $char ) ? 2 : 1;
+					if ( $current_width + $char_width > $width && $current_width > 0 ) {
+						$wrapped_lines[] = $current_line;
+						$current_line    = '';
+						$current_width   = 0;
+					}
+					$current_line  .= $char;
+					$current_width += $char_width;
+				}
+
+				if ( '' !== $current_line ) {
+					$wrapped_lines[] = $current_line;
+				}
+
+				return $wrapped_lines;
+			}
+		}
+
+		// Legacy encodings fallback using mb_substr with advancing character offset.
+		if ( function_exists( 'mb_substr' ) && ( $encoding || function_exists( 'mb_detect_encoding' ) ) ) {
+			$mb_encoding   = $encoding ? $encoding : mb_detect_encoding( $text, null, true /*strict*/ );
+			$char_len      = is_string( $mb_encoding ) ? mb_strlen( $text, $mb_encoding ) : mb_strlen( $text );
+			$wrapped_lines = array();
+			for ( $offset = 0; $offset < $char_len; $offset += $width ) {
+				$wrapped_lines[] = is_string( $mb_encoding )
+					? mb_substr( $text, $offset, $width, $mb_encoding )
+					: mb_substr( $text, $offset, $width );
+			}
+			return $wrapped_lines;
+		}
+
+		return str_split( $text, $width );
 	}
 
 	/**
@@ -376,22 +459,11 @@ class Ascii extends Renderer {
 					$current_line_width = 0;
 				}
 
-				if ( $is_precolorized ) {
-					foreach ( Colors::wrapPreColorized( $word, $width, $encoding ) as $chunk ) {
-						$wrapped_lines[] = $chunk;
-					}
-				} else {
-					// Split the long word at character boundaries
-					$remaining_word = $word;
-					while ( '' !== $remaining_word ) {
-						$chunk     = (string) \cli\safe_substr( $remaining_word, 0, $width, true /*is_width*/, $encoding );
-						$chunk_len = \cli\safe_strlen( $chunk, $encoding );
-						if ( 0 === $chunk_len ) {
-							break;
-						}
-						$wrapped_lines[] = $chunk;
-						$remaining_word  = (string) \cli\safe_substr( $remaining_word, $chunk_len, null /*length*/, false /*is_width*/, $encoding );
-					}
+				$chunks = $is_precolorized
+					? Colors::wrapPreColorized( $word, $width, $encoding )
+					: $this->wrapPlainText( $word, $width, $encoding );
+				foreach ( $chunks as $chunk ) {
+					$wrapped_lines[] = $chunk;
 				}
 				continue;
 			}
