@@ -481,6 +481,21 @@ class Table {
 	}
 
 	/**
+	 * Set the maximum number of rendered lines per cell for Ascii tables.
+	 *
+	 * Has no effect on non-Ascii renderers (such as Tabular used when STDOUT is piped).
+	 *
+	 * @param int|null $max_lines Maximum number of lines per cell (>= 1), or null for unlimited.
+	 * @see cli\table\Ascii::setMaxCellLines()
+	 * @return void
+	 */
+	public function setMaxCellLines( $max_lines ) {
+		if ( $this->_renderer instanceof Ascii ) {
+			$this->_renderer->setMaxCellLines( $max_lines );
+		}
+	}
+
+	/**
 	 * Is a column in an Ascii table pre-colorized?
 	 *
 	 * @param int|string $column Column index to check.

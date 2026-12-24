@@ -880,4 +880,120 @@ class Test_Table extends TestCase {
 			$this->assertSame( 40, strlen( $out[ $i ] ) );
 		}
 	}
+
+	public function test_ascii_max_cell_lines_truncates_with_ellipsis(): void {
+		$renderer = new cli\table\Ascii();
+		$renderer->setConstraintWidth( 30 );
+		$renderer->setMaxCellLines( 2 );
+
+		$table = new cli\Table();
+		$table->setRenderer( $renderer );
+		$table->setHeaders( array( 'Key', 'Value' ) );
+		$table->addRow( array( 'short', 'ok' ) );
+		$table->addRow( array( 'long', str_repeat( 'abcdefghij', 20 ) ) );
+
+		$out = $table->getDisplayLines();
+		// 3 header/border + 1 short row + 2 capped lines for long row + 1 bottom border = 7.
+		$this->assertCount( 7, $out );
+		foreach ( $out as $line ) {
+			$this->assertSame( 30, strlen( $line ) );
+		}
+		$this->assertStringContainsString( 'ok', $out[3] );
+		$this->assertStringNotContainsString( '...', $out[3] );
+		$this->assertStringNotContainsString( '...', $out[4] );
+		$this->assertStringContainsString( '... |', $out[5] );
+
+		// Resetting to null restores unlimited lines.
+		$renderer->setMaxCellLines( null );
+		$out_unlimited = $table->getDisplayLines();
+		$this->assertGreaterThan( 7, count( $out_unlimited ) );
+	}
+
+	public function test_ascii_max_cell_lines_handles_newlines_utf8_and_narrow_width(): void {
+		// Explicit newlines where the last kept line is shorter than the column width.
+		$renderer = new cli\table\Ascii();
+		$renderer->setWidths( array( 10 ) );
+		$renderer->setMaxCellLines( 2 );
+		$lines = explode( PHP_EOL, $renderer->row( array( "one\ntwo\nthree\nfour" ) ) );
+		$this->assertSame(
+			array(
+				'| one        |',
+				'| two...     |',
+			),
+			$lines
+		);
+
+		// UTF-8 double-width CJK characters keep exact display width and valid UTF-8.
+		$renderer_cjk = new cli\table\Ascii();
+		$renderer_cjk->setWidths( array( 10 ) );
+		$renderer_cjk->setMaxCellLines( 2 );
+		$lines_cjk = explode( PHP_EOL, $renderer_cjk->row( array( 'あいうえおかきくけこさしすせそ' ) ) );
+		$this->assertCount( 2, $lines_cjk );
+		$this->assertSame( '| あいうえお |', $lines_cjk[0] );
+		// Max content width is 10 - 3 = 7 -> 3 double-width chars (width 6) + '...' (width 3) + 1 space = 10.
+		$this->assertSame( '| かきく...  |', $lines_cjk[1] );
+		$this->assertSame( 14, \cli\strwidth( $lines_cjk[1] ) );
+
+		// Column width <= 3 truncates without ellipsis.
+		$renderer_narrow = new cli\table\Ascii();
+		$renderer_narrow->setWidths( array( 3 ) );
+		$renderer_narrow->setMaxCellLines( 1 );
+		$lines_narrow = explode( PHP_EOL, $renderer_narrow->row( array( 'abcdef' ) ) );
+		$this->assertSame( array( '| abc |' ), $lines_narrow );
+	}
+
+	public function test_ascii_max_cell_lines_preserves_pre_colorized_ansi_codes(): void {
+		Colors::enable( true );
+		try {
+			$green = Colors::color( 'green' );
+			$reset = Colors::getResetCode();
+
+			$renderer = new cli\table\Ascii();
+			$renderer->setWidths( array( 8 ) );
+			$renderer->setPreColorized( true );
+			$renderer->setMaxCellLines( 2 );
+
+			$out   = $renderer->row( array( Colors::colorize( '%gabcdefghijklmnopqrstuvwxyz%n', true ) ) );
+			$lines = explode( PHP_EOL, $out );
+			$this->assertSame(
+				array(
+					"| {$green}abcdefgh{$reset} |",
+					"| {$green}ijklm{$reset}... |",
+				),
+				$lines
+			);
+		} finally {
+			Colors::enable( false );
+		}
+	}
+
+	public function test_table_set_max_cell_lines_applies_only_to_ascii_not_tabular(): void {
+		$value = str_repeat( 'x', 500 );
+
+		// Ascii renderer truncates.
+		$ascii_table = new cli\Table();
+		$ascii       = new cli\table\Ascii();
+		$ascii->setConstraintWidth( 40 );
+		$ascii_table->setRenderer( $ascii );
+		$ascii_table->setMaxCellLines( 2 );
+		$ascii_table->setHeaders( array( 'Key', 'Value' ) );
+		$ascii_table->addRow( array( 'k', $value ) );
+		$ascii_out = $ascii_table->getDisplayLines();
+		$this->assertCount( 6, $ascii_out ); // 3 header/border + 2 lines + 1 bottom border.
+
+		// Tabular (piped) renderer ignores setMaxCellLines and preserves full value.
+		$tabular_table = new cli\Table();
+		$tabular_table->setRenderer( new cli\table\Tabular() );
+		$tabular_table->setMaxCellLines( 2 );
+		$tabular_table->setHeaders( array( 'Key', 'Value' ) );
+		$tabular_table->addRow( array( 'k', $value ) );
+		$tabular_out = $tabular_table->getDisplayLines();
+		$this->assertSame( "k\t{$value}", $tabular_out[1] );
+	}
+
+	public function test_ascii_max_cell_lines_rejects_non_positive_values(): void {
+		$renderer = new cli\table\Ascii();
+		$this->expectException( \InvalidArgumentException::class );
+		$renderer->setMaxCellLines( 0 );
+	}
 }
